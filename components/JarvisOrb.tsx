@@ -123,7 +123,7 @@ export default function JarvisOrb() {
       {portrait && (
         <iframe
           ref={portraitRef}
-          src="/elisa-portrait.html?v=11"
+          src="/elisa-portrait.html?v=12"
           title="Elisa portrait"
           loading="eager"
           allow="autoplay"

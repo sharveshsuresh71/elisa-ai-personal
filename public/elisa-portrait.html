@@ -87,6 +87,12 @@ function frame(now){
     const mIn=Math.exp(-(mx0*mx0+my0*my0));
     const drop=mouth*mIn*(p[1]>0.44?1:0)*scale*14;
     y+=drop;
+    // head turn: head region (above the shoulders) turns toward the cursor, edges move more
+    const yaw=(cursorOn?(mx-w/2)/w:0)*0.9+Math.sin(s*0.35)*0.04;
+    const headW=Math.min(1,Math.max(0,(0.62-p[1])/0.12));
+    const cosY=Math.cos(yaw);
+    x=cx+(x-cx)*(1-headW*(1-cosY))+headW*Math.sin(yaw)*(x-cx)*0.25;
+    x+=headW*Math.sin(yaw)*scale*40*(p[0]-0.5)*2;
     // per-dot shimmer
     x+=Math.sin(s*0.9+d*40)*0.9*e+swayX*p[2]*0.8+tx*p[2]*0.6;
     y+=Math.cos(s*0.7+d*31)*0.9*e+swayY*p[2]*0.6+ty*p[2]*0.6;
