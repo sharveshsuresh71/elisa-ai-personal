@@ -93,6 +93,17 @@ function frame(now){
     const cosY=Math.cos(yaw);
     x=cx+(x-cx)*(1-headW*(1-cosY))+headW*Math.sin(yaw)*(x-cx)*0.25;
     x+=headW*Math.sin(yaw)*scale*40*(p[0]-0.5)*2;
+    // blink: eyes close quickly every few seconds, then open again
+    const bph=(ta-2)%4.2;
+    const closeAmt=ta>2&&bph<0.2?Math.sin(bph/0.2*Math.PI):0;
+    const eyeL=Math.exp(-Math.pow((p[0]-0.44)/0.05,2)-Math.pow((p[1]-0.345)/0.022,2));
+    const eyeR=Math.exp(-Math.pow((p[0]-0.517)/0.05,2)-Math.pow((p[1]-0.34)/0.022,2));
+    const eyeW=Math.min(1,eyeL+eyeR);
+    if(eyeW>0.05&&closeAmt>0){
+      const eyeCy=p[0]<0.48?0.345:0.34;
+      const eyeScreenY=oy+eyeCy*IH*scale;
+      y=y+(eyeScreenY-y)*closeAmt*eyeW*0.95;
+    }
     // per-dot shimmer
     x+=Math.sin(s*0.9+d*40)*0.9*e+swayX*p[2]*0.8+tx*p[2]*0.6;
     y+=Math.cos(s*0.7+d*31)*0.9*e+swayY*p[2]*0.6+ty*p[2]*0.6;
