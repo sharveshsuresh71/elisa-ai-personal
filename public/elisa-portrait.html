@@ -28,7 +28,7 @@ const P=[[0.4874,0.0053,0.274,0.129],[0.4844,0.0106,0.245,0.499],[0.4904,0.0106,
 const IW=1672, IH=941;
 const cv=document.getElementById('stage'), ctx=cv.getContext('2d');
 let w,h,dpr,scale,ox,oy;
-let mx=0,my=0,cursorOn=false,tx=0,ty=0,cur=0,mouthTarget=0,mouth=0;
+let mx=0,my=0,cursorOn=false,tx=0,ty=0,cur=0,mouthTarget=0,mouth=0,headYaw=0;
 const assembleAt=performance.now();
 const dust=Array.from({length:140},()=>({x:Math.random(),y:Math.random(),s:0.4+Math.random()*1.2,v:0.004+Math.random()*0.01}));
 
@@ -54,6 +54,8 @@ function frame(now){
   tx+=(((cursorOn?mx-w/2:0)/w)*10-tx)*0.05;
   ty+=(((cursorOn?my-h/2:0)/h)*8-ty)*0.05;
   mouth+=(mouthTarget-mouth)*0.35;
+  const yawTarget=(cursorOn?Math.max(-0.6,Math.min(0.6,((mx-w/2)/w)*1.4)):0)+Math.sin(s*0.35)*0.05;
+  headYaw+=(yawTarget-headYaw)*0.04;
   // continuous breathing and head sway so she never sits still
   const swayX=Math.sin(s*0.35)*3.5, swayY=Math.sin(s*0.5)*1.8+Math.sin(s*0.9)*0.6;
   const breathe=1+Math.sin(s*0.8)*0.004;
@@ -87,12 +89,19 @@ function frame(now){
     const mIn=Math.exp(-(mx0*mx0+my0*my0));
     const drop=mouth*mIn*(p[1]>0.44?1:0)*scale*14;
     y+=drop;
-    // head turn: head region (above the shoulders) turns toward the cursor, edges move more
-    const yaw=(cursorOn?(mx-w/2)/w:0)*0.9+Math.sin(s*0.35)*0.04;
-    const headW=Math.min(1,Math.max(0,(0.62-p[1])/0.12));
-    const cosY=Math.cos(yaw);
-    x=cx+(x-cx)*(1-headW*(1-cosY))+headW*Math.sin(yaw)*(x-cx)*0.25;
-    x+=headW*Math.sin(yaw)*scale*40*(p[0]-0.5)*2;
+    // head rotation: real 3D turn of the head region around its vertical axis.
+    // depth comes from each dot's brightness, so bright (near) dots swing wider.
+    const hw=p[1]<0.5?1:Math.max(0,(0.62-p[1])/0.12);
+    if(hw>0.001){
+      const X=(p[0]*IW-IW/2)*scale, Yp=(p[1]*IH-IH/2)*scale;
+      const Z=(p[2]-0.45)*180*scale;
+      const cyw=Math.cos(headYaw), syw=Math.sin(headYaw);
+      const xr=X*cyw+Z*syw, zr=-X*syw+Z*cyw;
+      const f=2400/(2400+zr);
+      const rx=cx+xr*f, ry=cy+Yp*f;
+      x=x*(1-hw)+rx*hw;
+      y=y*(1-hw)+ry*hw;
+    }
     // blink: eyes close quickly every few seconds, then open again
     const bph=(ta-2)%4.2;
     const closeAmt=ta>2&&bph<0.2?Math.sin(bph/0.2*Math.PI):0;
