@@ -1,38 +1,252 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Elisa</title>
-<style>
-:root{--bg:#100d0c;--ink:#eee6d8;--muted:#8d9686}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden!important;background:#100d0c!important;color:var(--ink);font-family:Georgia,"Times New Roman",serif}#stage{position:fixed;inset:0;width:100%;height:100%;display:block}.grain{position:fixed;inset:-50%;pointer-events:none;opacity:.045;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");animation:grain 1s steps(5) infinite}@keyframes grain{0%{transform:translate(0,0)}50%{transform:translate(2%,-2%)}100%{transform:translate(0,0)}}.brand{position:fixed;top:22px;left:28px;font-size:12px;letter-spacing:.35em;color:#a9c0a0}.brand b{display:block;color:#eee6d8;font-size:25px;letter-spacing:0;font-weight:400;margin-top:2px}.caption{position:fixed;left:4vw;bottom:7vh;font:500 15px Arial,sans-serif;color:#e9dfcc}.tag{position:fixed;right:4vw;bottom:7vh;font:15px Arial,sans-serif;color:#9da78d}.loader{position:fixed;inset:0;display:grid;place-items:center;background:#100d0c;transition:opacity .8s}.loader.done{opacity:0;pointer-events:none}.ring{width:92px;height:92px;border:1px solid #596c55;border-top-color:#d2c7ac;border-radius:50%;display:grid;place-items:center;color:#e9dfcc;font:14px Arial}
-</style></head><body>
-<canvas id="stage"></canvas><div class="grain"></div><div class="brand">E · L · I · S · A<b>Elisa.</b></div><div class="caption">Grows quiet things with AI</div><div class="tag">A botanist made of light</div><div class="loader" id="loader"><div class="ring" id="count">0%</div></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080b08">
+  <title>Elisa — Botanist of Light</title>
+  <style>
+    :root { color-scheme: dark; --bg:#080b08; --ivory:#f4f0df; --sage:#a9c79a; }
+    * { box-sizing:border-box; }
+    html,body { width:100%;height:100%;margin:0;overflow:hidden;background:var(--bg)!important; }
+    body { color:var(--ivory);font-family:Georgia,"Times New Roman",serif; }
+    #stage { position:fixed;inset:0;width:100%;height:100%;display:block;background:#080b08; }
+    .grain { position:fixed;inset:-40%;pointer-events:none;opacity:.035;mix-blend-mode:screen;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 1.2s steps(4) infinite; }
+    @keyframes grain { 0%{transform:translate(0,0)}50%{transform:translate(1%,-1%)}100%{transform:translate(0,0)} }
+    .brand { position:fixed;top:20px;left:28px;z-index:3;color:#a9c79a;font:11px Arial,sans-serif;letter-spacing:.36em;pointer-events:none;text-shadow:0 0 12px #a9c79a55; }
+    .brand b { display:block;margin-top:3px;color:#eee8d7;font:25px Georgia,serif;letter-spacing:0; }
+    .caption { position:fixed;left:4vw;bottom:5vh;z-index:3;color:#e9e2cf;font:14px Arial,sans-serif;pointer-events:none; }
+    .tag { position:fixed;right:4vw;bottom:5vh;z-index:3;color:#aab99a;font:14px Arial,sans-serif;pointer-events:none; }
+    .loader { position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:#080b08;transition:opacity .7s ease; }
+    .loader.done { opacity:0;pointer-events:none; }
+    .ring { width:88px;height:88px;border:1px solid #60705b;border-top-color:#f4f0df;border-radius:50%;display:grid;place-items:center;color:#f4f0df;font:13px Arial,sans-serif;box-shadow:0 0 28px #d9e8c411; }
+    #error { display:none;position:fixed;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,520px);padding:18px 20px;border:1px solid #a9c79a66;border-radius:8px;background:#0b100bdc;color:#eee8d7;font:13px/1.5 Arial,sans-serif;text-align:center; }
+    #error.show { display:block; }
+    @media(max-width:600px){.brand{top:14px;left:16px}.caption{bottom:20px;left:16px}.tag{bottom:20px;right:16px;font-size:11px}}
+  </style>
+</head>
+<body>
+  <canvas id="stage" aria-label="Elisa, a portrait made of glowing particles"></canvas>
+  <div class="grain"></div>
+  <div class="brand">E · L · I · S · A<b>Elisa.</b></div>
+  <div class="caption">Grows quiet things with AI</div>
+  <div class="tag">A botanist made of light</div>
+  <div class="loader" id="loader"><div class="ring" id="count">0%</div></div>
+  <div id="error" role="alert"></div>
 <script>
-(()=>{
-const canvas=document.querySelector('#stage'),renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setClearColor(0x100d0c,1);canvas.style.background='#100d0c';
-const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(38,1,.1,100);camera.position.set(0,0,8);camera.lookAt(0,0,0);
-const U={uTime:{value:0},uYaw:{value:0},uCursor:{value:new THREE.Vector2()},uCursorPower:{value:0},uPixel:{value:800}};
-function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();U.uPixel.value=renderer.getPixelRatio()*innerHeight/(2*Math.tan(THREE.MathUtils.degToRad(19)));}addEventListener('resize',resize);resize();
-const pointer={x:0,y:0,active:false};addEventListener('pointermove',e=>{pointer.x=e.clientX/innerWidth*2-1;pointer.y=1-e.clientY/innerHeight*2;pointer.active=true});addEventListener('pointerleave',()=>pointer.active=false);
-const vertex=`uniform float uTime,uYaw,uPixel,uCursorPower;uniform vec2 uCursor;attribute vec3 aColor;attribute float aHead,aSeed;varying vec3 vColor;varying float vAlpha,vGlow;void main(){vec3 p=position;float yaw=uYaw*aHead;float pivotY=-.194;float py=p.y-pivotY;float c=cos(yaw),s=sin(yaw);float x=p.x*c+p.z*s;float z=-p.x*s+p.z*c;p.x=x;p.y=py*c-p.z*s+pivotY;p.z=py*s+p.z*c;vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;float d=distance(p.xy,uCursor);vGlow=exp(-d*d*3.8)*uCursorPower;vColor=aColor;vAlpha=.72+.22*sin(uTime*1.1+aSeed*19.);gl_PointSize=(1.25+aSeed*1.15+vGlow*1.1)*uPixel/-mv.z;}`;
-const fragment=`varying vec3 vColor;varying float vAlpha,vGlow;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;float soft=1.-smoothstep(.18,.5,d);vec3 col=vColor*(.98+vGlow*.72);gl_FragColor=vec4(col,soft*vAlpha);}`;
-function loadParticles(){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>{try{const w=img.naturalWidth,h=img.naturalHeight,off=document.createElement('canvas');off.width=w;off.height=h;const cx=off.getContext('2d',{willReadFrequently:true});cx.drawImage(img,0,0);const pix=cx.getImageData(0,0,w,h).data;const positions=[],colors=[],heads=[],seeds=[];const step=2;const worldH=5.55,worldW=worldH*w/h;let count=0;
-for(let y=0;y<h;y+=step){for(let x=0;x<w;x+=step){const i=(y*w+x)*4,r=pix[i],g=pix[i+1],b=pix[i+2];const lum=.2126*r+.7152*g+.0722*b;const nx=x/w,ny=y/h;
-// Suppress the near-black room while retaining dark hair and clothing inside the subject silhouette.
-let inSubject=false;if(ny<.58){const cxn=.5,rx=ny<.12?.43:.48;inSubject=Math.abs(nx-cxn)<rx;}else{const bodyWidth=.5+Math.min(.12,(ny-.58)*.32);inSubject=Math.abs(nx-.5)<bodyWidth;}
-if(!inSubject||lum<9)continue;
-// Slightly lift shadows without washing out the natural skin, hair, or dark clothing colors.
-// Source luminance controls where dots exist; every visible dot is warm ivory-white.
-const lift=v=>Math.min(1,Math.pow(v/255,.82)*.93+.012);const cr=lift(r),cg=lift(g),cb=lift(b);
-const jitter=(Math.random()-.5)*.008;const px=(nx-.5)*worldW+jitter,py=(.5-ny)*worldH+jitter;
-positions.push(px,py,(Math.random()-.5)*.035);const shade=.78+Math.min(.22,lum/255*.22);const ivory=shade;colors.push(ivory,ivory*.985,ivory*.93);
-// Head region only: head pivots at the base of the neck. Chest/shoulders remain locked.
-heads.push(ny<.535?1:0);seeds.push(Math.random());count++;
-}}
-const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('aColor',new THREE.Float32BufferAttribute(colors,3));geo.setAttribute('aHead',new THREE.Float32BufferAttribute(heads,1));geo.setAttribute('aSeed',new THREE.Float32BufferAttribute(seeds,1));
-const mat=new THREE.ShaderMaterial({uniforms:U,vertexShader:vertex,fragmentShader:fragment,transparent:true,depthWrite:false,blending:THREE.NormalBlending});const points=new THREE.Points(geo,mat);points.frustumCulled=false;scene.add(points);
-// Fine ambient dust in front of the portrait.
-const n=420,dp=new Float32Array(n*3);for(let i=0;i<n;i++)dp.set([(Math.random()-.5)*5,(Math.random()-.5)*6,(Math.random()-.5)*.5+.3],i*3);const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(dp,3));const dm=new THREE.PointsMaterial({color:0xb8aa8e,size:.012,transparent:true,opacity:.32,depthWrite:false});const dust=new THREE.Points(dg,dm);scene.add(dust);
-resolve({count,dust});}catch(e){reject(e)}};img.onerror=()=>reject(new Error('Could not load Elisa reference image'));img.src='elisa-reference.jpg';});}
-let smoothX=0,smoothY=0;function animate(t){const s=t*.001;U.uTime.value=s;smoothX+=(pointer.x-smoothX)*.025;smoothY+=(pointer.y-smoothY)*.025;U.uYaw.value=(pointer.active?smoothX*.19:Math.sin(s*.35)*.012);U.uCursor.value.set(smoothX*1.1,smoothY*1.2);U.uCursorPower.value+=((pointer.active?1:0)-U.uCursorPower.value)*.04;renderer.render(scene,camera);requestAnimationFrame(animate)}requestAnimationFrame(animate);
-loadParticles().then(({count})=>{const el=document.querySelector('#count');el.textContent='100%';setTimeout(()=>document.querySelector('#loader').classList.add('done'),250);console.info('Elisa particle portrait:',count,'particles');}).catch(err=>{document.querySelector('#count').textContent='Portrait error';console.error(err)});
+(() => {
+  'use strict';
+  const canvas = document.getElementById('stage');
+  const countEl = document.getElementById('count');
+  const loader = document.getElementById('loader');
+  const errorEl = document.getElementById('error');
+  const DOT_COUNT = 66000;
+  const BG = [8/255, 11/255, 8/255, 1];
+  let gl, program, buffers = [], particleCount = 0, startTime = performance.now();
+  let yaw = 0, targetYaw = 0, cursorX = 0, cursorY = 0, cursorPower = 0, targetPower = 0;
+  let headPivotY = -0.10;
+  let dustBuffer, dustCount = 0;
+  const pointer = { x:0, y:0, active:false };
+
+  function showError(message) {
+    errorEl.textContent = message;
+    errorEl.classList.add('show');
+    countEl.textContent = 'ERROR';
+    console.error('[Elisa portrait]', message);
+  }
+  function compile(type, source) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      const message = gl.getShaderInfoLog(shader) || 'Unknown shader compile error';
+      gl.deleteShader(shader);
+      throw new Error(message);
+    }
+    return shader;
+  }
+  function makeProgram() {
+    const vs = `
+      attribute vec2 aPosition;
+      attribute float aSize;
+      attribute float aHead;
+      attribute float aSeed;
+      attribute float aAlpha;
+      uniform vec2 uResolution;
+      uniform float uYaw;
+      uniform float uTime;
+      uniform float uPixelRatio;
+      varying float vAlpha;
+      varying float vSeed;
+      void main(){
+        vec2 p = aPosition;
+        float pivot = -0.10;
+        float angle = uYaw * aHead;
+        float dx = p.x;
+        p.x = dx * cos(angle) + (aSeed - 0.5) * sin(angle) * 0.055;
+        p.y += aHead * sin(angle) * dx * 0.018;
+        vec2 clip = vec2(p.x * (uResolution.y / uResolution.x), p.y);
+        gl_Position = vec4(clip, 0.0, 1.0);
+        gl_PointSize = aSize * uPixelRatio * (1.0 + 0.05 * sin(uTime * 1.1 + aSeed * 17.0));
+        vAlpha = aAlpha;
+        vSeed = aSeed;
+      }`;
+    const fs = `
+      precision mediump float;
+      varying float vAlpha;
+      varying float vSeed;
+      uniform float uTime;
+      void main(){
+        vec2 q = gl_PointCoord - 0.5;
+        float d = length(q);
+        if(d > 0.5) discard;
+        float core = 1.0 - smoothstep(0.08, 0.48, d);
+        float twinkle = 0.88 + 0.12 * sin(uTime * 1.4 + vSeed * 23.0);
+        vec3 ivory = vec3(1.0, 0.975, 0.89);
+        gl_FragColor = vec4(ivory, core * vAlpha * twinkle);
+      }`;
+    const p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'Shader link failed');
+    return p;
+  }
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    const w = Math.max(1, Math.floor(innerWidth * dpr));
+    const h = Math.max(1, Math.floor(innerHeight * dpr));
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    if (gl) { gl.viewport(0, 0, w, h); gl.uniform2f(gl.getUniformLocation(program, 'uResolution'), innerWidth, innerHeight); gl.uniform1f(gl.getUniformLocation(program, 'uPixelRatio'), dpr); }
+  }
+  function silhouetteAllows(nx, ny) {
+    // A soft portrait-shaped crop keeps the dark room behind the subject out of the point cloud.
+    let half;
+    if (ny < 0.10) half = 0.22 + ny * 1.7;
+    else if (ny < 0.49) half = 0.43;
+    else if (ny < 0.58) half = 0.19;
+    else if (ny < 0.78) half = 0.30 + (ny - 0.58) * 0.90;
+    else half = 0.49;
+    return Math.abs(nx - 0.5) <= half;
+  }
+  function createDecorations(out) {
+    // A delicate dotted visor across the eye line and a small botanical sprig in the hair.
+    const add = (x,y,size,head=1,alpha=.9) => out.push({x,y,size,head,alpha,seed:Math.random()});
+    const visorY = 0.36;
+    for (let side=-1; side<=1; side+=2) {
+      for (let i=0;i<250;i++) {
+        const t=i/249, x=side*(0.045+t*0.255), y=visorY + Math.sin(t*Math.PI)*0.012;
+        add(x,y,1.15+Math.random()*.8,1,.72);
+        if (i%3===0) add(x, y+(side<0?-.045:.045), 1+Math.random()*.6,1,.48);
+      }
+    }
+    for(let i=0;i<420;i++){
+      const t=Math.random(), leafSide=i%2?1:-1;
+      const x=0.20+leafSide*t*.105;
+      const y=0.91+t*.14 + Math.sin(t*Math.PI)*.025;
+      add(x,y,1.1+Math.random()*.9,1,.82);
+    }
+  }
+  function setAttribute(name, data, size) {
+    const buffer=gl.createBuffer(); buffers.push(buffer);
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+    const loc=gl.getAttribLocation(program,name);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc,size,gl.FLOAT,false,0,0);
+  }
+  function buildParticles(image) {
+    const off=document.createElement('canvas');
+    const maxDim=900, scale=Math.min(1,maxDim/Math.max(image.naturalWidth,image.naturalHeight));
+    const w=Math.max(1,Math.round(image.naturalWidth*scale));
+    const h=Math.max(1,Math.round(image.naturalHeight*scale));
+    off.width=w; off.height=h;
+    const ctx=off.getContext('2d',{willReadFrequently:true});
+    if(!ctx) throw new Error('Your browser could not prepare the portrait image.');
+    ctx.drawImage(image,0,0,w,h);
+    const pixels=ctx.getImageData(0,0,w,h).data;
+    const candidates=[];
+    const step=2;
+    for(let y=0;y<h;y+=step){
+      const ny=y/h;
+      for(let x=0;x<w;x+=step){
+        const nx=x/w;
+        if(!silhouetteAllows(nx,ny)) continue;
+        const k=(y*w+x)*4;
+        const r=pixels[k],g=pixels[k+1],b=pixels[k+2];
+        const lum=.2126*r+.7152*g+.0722*b;
+        // Remove the almost-black photographic room, while keeping hair and dark clothes.
+        if(lum<10) continue;
+        const alpha=Math.max(.28,Math.min(.98,.42+lum/360));
+        const size=1.05 + Math.min(1.0,lum/210) * 1.15 + Math.random()*.55;
+        const px=(nx-.5)*1.00;
+        const py=.91-ny*1.82;
+        candidates.push({x:px,y:py,size,head:ny<.565?1:0,alpha,seed:Math.random()});
+      }
+    }
+    if(candidates.length<1000) throw new Error('Portrait image loaded, but too few subject pixels were found. Check public/elisa-reference.jpg.');
+    const points=[];
+    for(let i=0;i<DOT_COUNT;i++){
+      const c=candidates[Math.floor(Math.random()*candidates.length)];
+      points.push({...c, x:c.x+(Math.random()-.5)*.0025, y:c.y+(Math.random()-.5)*.0025, seed:Math.random()});
+      if(i%3000===0){ countEl.textContent=Math.min(94,Math.round(i/DOT_COUNT*94))+'%'; }
+    }
+    createDecorations(points);
+    particleCount=points.length;
+    const pos=new Float32Array(particleCount*2), sizes=new Float32Array(particleCount), heads=new Float32Array(particleCount), seeds=new Float32Array(particleCount), alphas=new Float32Array(particleCount);
+    for(let i=0;i<particleCount;i++){
+      const p=points[i]; pos[i*2]=p.x;pos[i*2+1]=p.y;sizes[i]=p.size;heads[i]=p.head;seeds[i]=p.seed;alphas[i]=p.alpha;
+    }
+    setAttribute('aPosition',pos,2);setAttribute('aSize',sizes,1);setAttribute('aHead',heads,1);setAttribute('aSeed',seeds,1);setAttribute('aAlpha',alphas,1);
+    // Small independent drifting dust field.
+    const dust=new Float32Array(260*2);
+    for(let i=0;i<260;i++){dust[i*2]=(Math.random()-.5)*1.8;dust[i*2+1]=(Math.random()-.5)*2.1;}
+    dustBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,dustBuffer);gl.bufferData(gl.ARRAY_BUFFER,dust,gl.STATIC_DRAW);dustCount=260;
+  }
+  function render(now) {
+    const t=(now-startTime)/1000;
+    yaw += (targetYaw-yaw)*.055;
+    cursorPower += (targetPower-cursorPower)*.045;
+    gl.clearColor(BG[0],BG[1],BG[2],BG[3]);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(program);
+    gl.uniform1f(gl.getUniformLocation(program,'uYaw'),yaw);
+    gl.uniform1f(gl.getUniformLocation(program,'uTime'),t);
+    gl.drawArrays(gl.POINTS,0,particleCount);
+    requestAnimationFrame(render);
+  }
+  function init() {
+    gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'high-performance'}) || canvas.getContext('experimental-webgl');
+    if(!gl) throw new Error('WebGL is unavailable. Please enable hardware acceleration in Chrome.');
+    program=makeProgram();gl.useProgram(program);
+    resize();
+    const image=new Image();
+    image.onload=()=>{
+      try{
+        buildParticles(image);
+        resize();
+        countEl.textContent='100%';
+        setTimeout(()=>loader.classList.add('done'),350);
+        console.info('Elisa loaded:',particleCount,'glowing particles');
+        requestAnimationFrame(render);
+      }catch(err){showError(err.message||'Could not build Elisa portrait.');}
+    };
+    image.onerror=()=>showError('Could not load /elisa-reference.jpg. Make sure this file is inside the project public folder.');
+    image.src='/elisa-reference.jpg?v=3';
+  }
+  window.addEventListener('resize',resize,{passive:true});
+  window.addEventListener('pointermove',e=>{
+    const nx=e.clientX/innerWidth*2-1;
+    pointer.x=nx;pointer.y=1-e.clientY/innerHeight*2;pointer.active=true;
+    targetYaw=Math.max(-.16,Math.min(.16,nx*.16));
+    targetPower=1;
+  },{passive:true});
+  window.addEventListener('pointerleave',()=>{pointer.active=false;targetYaw=0;targetPower=0;});
+  window.addEventListener('message',e=>{
+    if(e.data&&e.data.type==='elisa-level') targetPower=Math.max(0,Math.min(1,Number(e.data.level)||0));
+  });
+  try{init();}catch(err){showError(err.message||'Elisa could not start.');}
 })();
-</script></body></html>
+</script>
+</body>
+</html>

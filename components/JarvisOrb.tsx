@@ -123,9 +123,11 @@ export default function JarvisOrb() {
       {portrait && (
         <iframe
           ref={portraitRef}
-          src="/elisa-portrait.html"
+          src="/elisa-portrait.html?v=3"
           title="Elisa portrait"
-          style={{ position: "fixed", inset: 0, width: "100%", height: "100%", border: 0, zIndex: 15 }}
+          loading="eager"
+          allow="autoplay"
+          style={{ position: "fixed", inset: 0, width: "100%", height: "100%", border: 0, zIndex: 15, background: "#080b08" }}
         />
       )}
 
