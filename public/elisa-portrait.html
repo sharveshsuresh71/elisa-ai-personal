@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Elisa</title>
 <style>
-:root{--bg:#050505;--ink:#eee6c8;--muted:#9a9372}
+:root{--bg:#050505;--ink:#ffffff;--muted:#9a9372}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
   padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -28,47 +28,78 @@ const P=[[0.4874,0.0053,0.274,0.129],[0.4844,0.0106,0.245,0.499],[0.4904,0.0106,
 const IW=1672, IH=941;
 const cv=document.getElementById('stage'), ctx=cv.getContext('2d');
 let w,h,dpr,scale,ox,oy;
-let mx=0,my=0,cursorOn=false,tx=0,ty=0,cur=0;
-let assembleAt=performance.now();
+let mx=0,my=0,cursorOn=false,tx=0,ty=0,cur=0,mouthTarget=0,mouth=0;
+const assembleAt=performance.now();
+const dust=Array.from({length:140},()=>({x:Math.random(),y:Math.random(),s:0.4+Math.random()*1.2,v:0.004+Math.random()*0.01}));
+
 function resize(){
   dpr=Math.min(devicePixelRatio||1,2);
   w=innerWidth;h=innerHeight;
   cv.width=w*dpr;cv.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
-  // cover-fit the portrait into the screen, centred on the figure
   scale=Math.max(w/IW,h/IH)*0.98;
   ox=(w-IW*scale)/2; oy=(h-IH*scale)/2;
 }
 addEventListener('resize',resize);resize();
 addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY;cursorOn=true;});
 addEventListener('pointerleave',()=>{cursorOn=false;});
+// voice level from the app (JarvisOrb posts this while Elisa talks)
+addEventListener('message',e=>{
+  if(e.data&&e.data.type==='elisa-level'){mouthTarget=Math.min(1,Math.max(0,Number(e.data.level)||0)*2.2);}
+});
 document.getElementById('hero').classList.add('on');
+
 function frame(now){
   const s=now/1000, ta=(now-assembleAt)/1000;
   cur+=((cursorOn?1:0)-cur)*0.05;
-  tx+=(((mx-w/2)/w)*10-tx)*0.05; ty+=(((my-h/2)/h)*8-ty)*0.05;
-  // sweep: one diagonal band after assembly
+  tx+=(((cursorOn?mx-w/2:0)/w)*10-tx)*0.05;
+  ty+=(((cursorOn?my-h/2:0)/h)*8-ty)*0.05;
+  mouth+=(mouthTarget-mouth)*0.35;
+  // continuous breathing and head sway so she never sits still
+  const swayX=Math.sin(s*0.35)*3.5, swayY=Math.sin(s*0.5)*1.8+Math.sin(s*0.9)*0.6;
+  const breathe=1+Math.sin(s*0.8)*0.004;
+  // glint every 6s: a sage-gold band crosses the eye line
+  const gph=(ta-5)%6;
+  const glintX=gph<1.4&&ta>5?(-0.6+gph/1.4*1.2):99;
+  // one diagonal light sweep after assembly, then quiet
   const st=ta-2.5, sweep=(st>0&&st<2.2)?(-0.2+st/2.2*1.4):-9;
   ctx.clearRect(0,0,w,h);
+
+  // dust drifting upward through the room
+  for(const d of dust){
+    d.y-=d.v*0.6; if(d.y<0){d.y=1;d.x=Math.random();}
+    ctx.fillStyle='rgba(255,255,255,0.18)';
+    ctx.beginPath();ctx.arc(d.x*w,d.y*h,d.s,0,6.2832);ctx.fill();
+  }
+
+  const cx=w/2, cy=h/2;
   for(const p of P){
     const d=p[3];
-    const assembleT=Math.min(1,Math.max(0,(ta-0.1-d*1.0)/1.6));
-    const e=1-Math.pow(1-assembleT,3);
+    const ease=Math.min(1,Math.max(0,(ta-0.1-d*1.0)/1.6));
+    const e=1-Math.pow(1-ease,3);
     let x=ox+p[0]*IW*scale, y=oy+p[1]*IH*scale;
-    // ring start: dots come from a ring around the centre and arc in
     const ang=d*6.2832, rr=Math.max(w,h)*0.6;
-    const sx=w/2+Math.cos(ang)*rr, sy=h/2+Math.sin(ang)*rr*0.8;
+    const sx=cx+Math.cos(ang)*rr, sy=cy+Math.sin(ang)*rr*0.8;
     x=sx+(x-sx)*e; y=sy+(y-sy)*e;
-    // idle shimmer
-    x+=Math.sin(s*0.8+d*40)*0.8*e+tx*p[2]*0.6;
-    y+=Math.cos(s*0.6+d*31)*0.8*e+ty*p[2]*0.6;
+    // scale around the figure centre for breathing
+    x=cx+(x-cx)*breathe; y=cy+(y-cy)*breathe;
+    // mouth: lower lip and chin drop when Elisa speaks
+    const mx0=(p[0]-0.485)/0.07, my0=(p[1]-0.45)/0.05;
+    const mIn=Math.exp(-(mx0*mx0+my0*my0));
+    const drop=mouth*mIn*(p[1]>0.44?1:0)*scale*14;
+    y+=drop;
+    // per-dot shimmer
+    x+=Math.sin(s*0.9+d*40)*0.9*e+swayX*p[2]*0.8+tx*p[2]*0.6;
+    y+=Math.cos(s*0.7+d*31)*0.9*e+swayY*p[2]*0.6+ty*p[2]*0.6;
     const nx=(p[0]-0.5), ny=(p[1]-0.5);
     const sweepOn=Math.exp(-Math.pow((nx+ny)-sweep,2)*40);
+    const glintOn=Math.exp(-Math.pow(p[0]-0.5-glintX*0.5,2)*60)*Math.exp(-Math.pow(p[1]-0.42,2)*200);
     const dx=x-mx, dy=y-my, dist=Math.hypot(dx,dy);
     const glow=cursorOn?Math.max(0,1-dist/150)*cur:0;
-    const b=Math.min(1,p[2]*0.95+glow*0.8+sweepOn*0.5);
+    const flicker=0.04*Math.sin(s*2.1+d*17);
+    const b=Math.min(1,p[2]*0.95+flicker+glow*0.8+sweepOn*0.5+glintOn*0.6);
     const r=(0.5+b*1.6)*Math.max(1,scale*1.2)*e;
     if(r<0.2) continue;
-    ctx.fillStyle=`rgba(${Math.round(120+135*b)},${Math.round(110+125*b)},${Math.round(70+120*b)},${0.25+b*0.75})`;
+    ctx.fillStyle=`rgba(${Math.round(200+55*b)},${Math.round(200+55*b)},${Math.round(200+55*b)},${0.25+b*0.75})`;
     ctx.beginPath();ctx.arc(x,y,r,0,6.2832);ctx.fill();
   }
   requestAnimationFrame(frame);
