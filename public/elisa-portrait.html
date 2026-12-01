@@ -113,10 +113,6 @@ function frame(now){
       const eyeScreenY=oy+eyeCy*IH*scale;
       y=y+(eyeScreenY-y)*closeAmt*eyeW*0.95;
     }
-    // unique feature: a soft ripple travels out from the cursor across the figure
-    const rd=cursorOn?Math.hypot(x-mx,y-my):9999;
-    const rip=Math.exp(-Math.pow(rd-((s*240)%520),2)/900)*cur*0.6;
-    y+=rip*-6; 
     // per-dot shimmer
     x+=Math.sin(s*0.9+d*40)*0.9*e+swayX*p[2]*0.8+tx*p[2]*0.6;
     y+=Math.cos(s*0.7+d*31)*0.9*e+swayY*p[2]*0.6+ty*p[2]*0.6;
@@ -129,7 +125,7 @@ function frame(now){
     const b=Math.min(1,p[2]*0.95+flicker+glow*0.8+sweepOn*0.5+glintOn*0.6);
     const r=(0.9+b*2.4)*Math.max(1,scale*1.3)*e;
     if(r<0.2) continue;
-    const v=Math.round(40+215*Math.pow(b,1.4));ctx.fillStyle=`rgba(${v},${v},${v},${0.35+b*0.65})`;
+    ctx.fillStyle=`rgba(255,255,255,${0.35+b*0.65})`;
     if(b>0.55){ctx.globalCompositeOperation='lighter';ctx.fillStyle=`rgba(255,255,255,${(b-0.55)*0.12})`;ctx.beginPath();ctx.arc(x,y,r*3.2,0,6.2832);ctx.fill();ctx.globalCompositeOperation='source-over';}
     ctx.beginPath();ctx.arc(x,y,r,0,6.2832);ctx.fill();
   }
