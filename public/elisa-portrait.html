@@ -74,7 +74,7 @@
       varying float vSeed;
       void main(){
         vec2 p=aPosition;
-        float pivotY=0.205;
+        float pivotY=-0.16;
         float angle=uYaw*aHead;
         float localX=p.x;
         float localY=p.y-pivotY;
@@ -86,7 +86,7 @@
         p.y=localY*cos(uTilt*aHead)-z*sin(uTilt*aHead)+pivotY;
         vec2 clip=vec2(p.x*(uResolution.y/uResolution.x),p.y);
         gl_Position=vec4(clip,0.0,1.0);
-        float pulse=0.94+0.06*sin(uTime*1.15+aSeed*19.0);
+        float pulse=0.92+0.08*sin(uTime*1.15+aSeed*19.0);
         gl_PointSize=aSize*uPixelRatio*pulse;
         vAlpha=aAlpha;
         vSeed=aSeed;
@@ -100,7 +100,7 @@
         vec2 q=gl_PointCoord-0.5;
         float d=length(q);
         if(d>0.5)discard;
-        float core=1.0-smoothstep(0.12,0.49,d);
+        float core=1.0-smoothstep(0.02,0.49,d);
         float twinkle=0.91+0.09*sin(uTime*1.35+vSeed*27.0);
         vec3 ivory=vec3(1.0,0.985,0.93);
         gl_FragColor=vec4(ivory,core*vAlpha*twinkle);
@@ -117,53 +117,55 @@
     if(gl){gl.viewport(0,0,w,h);if(program&&uniforms){gl.useProgram(program);gl.uniform2f(uniforms.uResolution,innerWidth,innerHeight);gl.uniform1f(uniforms.uPixelRatio,dpr)}}
   }
   function ellipse(u,v,cx,cy,rx,ry){const x=(u-cx)/rx,y=(v-cy)/ry;return x*x+y*y<=1}
-  function inBust(u,v){
-    const head=ellipse(u,v,.5,.285,.435,.305);
-    const neck=v>.48&&v<.70&&Math.abs(u-.5)<(.105+(v-.48)*.11);
-    let shoulder=false;
-    if(v>=.575&&v<=1){const t=(v-.575)/.425;const half=.19+t*.32;shoulder=Math.abs(u-.5)<half}
-    return head||neck||shoulder;
+  function worldPoint(u,v,size,head,alpha,depth){
+    return {x:(u-.5)*1.25,y:.92-v*1.94,size,head,alpha,seed:Math.random(),depth};
   }
-  function pointProbability(u,v,lum,edge){
-    const face=ellipse(u,v,.5,.365,.265,.235);
-    const head=ellipse(u,v,.5,.285,.435,.305);
-    const neck=v>.48&&v<.70&&Math.abs(u-.5)<(.105+(v-.48)*.11);
-    const shoulder=v>=.575;
-    if(face){
-      // Bright skin becomes a fuller cloud; dark brows, eyes, nostrils and lips remain negative-space details.
-      return clamp(.22+(lum/255)*.68+edge*.08,.20,.91);
-    }
-    if(head){
-      // Hair is deliberately less dense than skin, preserving dark waves as a distinct silhouette.
-      return clamp(.24+(lum/255)*.22+edge*.24,.20,.53);
-    }
-    if(neck)return .30+(lum/255)*.18;
-    if(shoulder)return .20+(lum/255)*.15+edge*.04;
-    return 0;
+  function weightedSelect(pool,count){
+    if(pool.length<=count)return pool;
+    for(const p of pool)p.key=Math.log(Math.max(1e-9,Math.random()))/p.weight;
+    pool.sort((a,b)=>b.key-a.key);
+    return pool.slice(0,count);
   }
   function createDecorations(points){
-    const add=(x,y,size,head=1,alpha=.9,depth=.05)=>points.push({x,y,size,head,alpha,seed:Math.random(),depth});
-    // Fine curved visor rim, intentionally open and transparent so the eyes remain readable.
-    const cy=.285,rx=.255;
-    for(let i=0;i<520;i++){
-      const t=i/519,x=(t-.5)*rx*2;
-      const curve=Math.pow((t-.5)*2,2);
-      const y=cy-.012+curve*.025;
-      add(x,y,1.0+Math.random()*.55,1,.72,.10);
-      if(i%4===0)add(x,y-.018,0.85+Math.random()*.45,1,.38,.10);
+    const add=(u,v,size=0.9,alpha=.55,depth=.055)=>points.push(worldPoint(u,v,size,1,alpha,depth));
+    // A small particle bun sits behind the loose waves, echoing the botanist silhouette.
+    for(let i=0;i<1850;i++){
+      const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random());
+      const u=.555+Math.cos(a)*.078*r;
+      const v=.055+Math.sin(a)*.040*r;
+      add(u,v,.68+Math.random()*.52,.48+Math.random()*.25,.025);
     }
-    // Small sage sprig tucked into the upper-right hair silhouette.
+    // Fine botanical sprig with distinct leaf-shaped clusters at the upper-right of the bun.
     for(let i=0;i<150;i++){
-      const t=i/149;
-      const stemX=.20+t*.10,stemY=.63+t*.24;
-      add(stemX,stemY,1.05,1,.85,.03);
-      if(i%12===0){
-        const side=(i%24===0?1:-1);
-        for(let j=0;j<18;j++){
-          const q=j/17;
-          add(stemX+side*q*.045,stemY+q*.018,1.0,1,.8,.03);
-        }
+      const t=i/149;add(.61+t*.115,.075-t*.105,.72+Math.random()*.35,.72,.025);
+    }
+    const leaves=[
+      {u:.645,v:.055,dx:.045,dy:-.040},
+      {u:.680,v:.026,dx:.050,dy:-.043},
+      {u:.713,v:-.004,dx:.042,dy:-.038},
+      {u:.666,v:.038,dx:-.030,dy:-.035}
+    ];
+    for(const leaf of leaves){
+      for(let i=0;i<145;i++){
+        const t=Math.random()*Math.PI*2,r=Math.sqrt(Math.random());
+        const along=Math.cos(t)*r,across=Math.sin(t)*r;
+        const u=leaf.u+leaf.dx*along+(-leaf.dy*.30)*across;
+        const v=leaf.v+leaf.dy*along+(leaf.dx*.30)*across;
+        add(u,v,.68+Math.random()*.36,.72,.025);
       }
+    }
+    // A delicate open visor rim; its low opacity keeps the eyes and brows readable.
+    for(let i=0;i<300;i++){
+      const t=i/299,x=(t-.5)*.62;
+      const curve=Math.pow((t-.5)*2,2);
+      add(.5+x,.292+curve*.026,.66+Math.random()*.30,.24,.095);
+      if(i%3===0)add(.5+x,.319+curve*.020,.58+Math.random()*.25,.16,.095);
+    }
+    // Short temple arms complete the wraparound silhouette without covering the face.
+    for(let i=0;i<55;i++){
+      const t=i/54;
+      add(.19-t*.025,.305+t*.035,.65,.22,.07);
+      add(.81+t*.025,.305+t*.035,.65,.22,.07);
     }
   }
   function bindAttribute(name,data,size){
@@ -174,44 +176,65 @@
   }
   function buildParticles(image){
     const sourceW=image.naturalWidth,sourceH=image.naturalHeight;
-    // Crop away the photographic room and excess lower torso while keeping hair, face, shoulders and chest.
-    const cropTop=.018,cropBottom=.895,cropH=cropBottom-cropTop;
-    const w=760,h=920;
+    // Preserve the uploaded portrait's original proportions; do not stretch the face.
+    const w=560,h=Math.max(800,Math.round(sourceH/sourceW*w));
     const off=document.createElement('canvas');off.width=w;off.height=h;
-    const ctx=off.getContext('2d',{willReadFrequently:true});if(!ctx)throw new Error('Could not prepare the portrait image.');
-    ctx.drawImage(image,0,Math.round(cropTop*sourceH),sourceW,Math.round(cropH*sourceH),0,0,w,h);
-    const data=ctx.getImageData(0,0,w,h).data;
-    const lumAt=(x,y)=>{const k=(y*w+x)*4;return .2126*data[k]+.7152*data[k+1]+.0722*data[k+2]};
-    const candidates=[];
+    const ctx=off.getContext('2d',{willReadFrequently:true});
+    if(!ctx)throw new Error('Could not prepare the portrait image.');
+    ctx.drawImage(image,0,0,w,h);
+    const pixels=ctx.getImageData(0,0,w,h).data;
+    const lumAt=(x,y)=>{const k=(y*w+x)*4;return (.2126*pixels[k]+.7152*pixels[k+1]+.0722*pixels[k+2])/255;};
+    const headPool=[],bodyPool=[];
     for(let y=2;y<h-2;y+=2){
       const v=y/h;
       for(let x=2;x<w-2;x+=2){
-        const u=x/w;if(!inBust(u,v))continue;
+        const u=x/w;
+        const headMask=ellipse(u,v,.5,.29,.475,.315);
+        const faceMask=ellipse(u,v,.5,.385,.285,.245);
+        const neckMask=v>.49&&v<.68&&Math.abs(u-.5)<(.105+(v-.49)*.13);
+        const bodyT=clamp((v-.565)/.435,0,1);
+        const shoulderMask=v>=.565&&Math.abs(u-.5)<(.18+.32*bodyT);
+        const isHead=headMask&&v<.565;
+        const isBody=(neckMask||shoulderMask)&&!isHead;
+        if(!isHead&&!isBody)continue;
         const lum=lumAt(x,y);
-        const edge=(Math.abs(lum-lumAt(x-2,y))+Math.abs(lum-lumAt(x+2,y))+Math.abs(lum-lumAt(x,y-2))+Math.abs(lum-lumAt(x,y+2)))/4/255;
-        const prob=pointProbability(u,v,lum,edge);
-        if(Math.random()>prob)continue;
-        const head=v<.565?1:0;
-        const xPos=(u-.5)*1.46;
-        const yPos=.88-v*1.78;
-        const face=ellipse(u,v,.5,.365,.265,.235);
-        const hair=ellipse(u,v,.5,.285,.435,.305)&&!face;
-        const depth=head?(face?.095:(hair?.035:.055)):0;
-        const alpha=clamp(.54+lum/255*.34+edge*.10,.48,.96);
-        const size=1.05+Math.random()*.72+(edge*.30);
-        candidates.push({x:xPos,y:yPos,size,head,alpha,seed:Math.random(),depth});
+        const edge=(Math.abs(lum-lumAt(x-2,y))+Math.abs(lum-lumAt(x+2,y))+
+                    Math.abs(lum-lumAt(x,y-2))+Math.abs(lum-lumAt(x,y+2)))*.25;
+        let weight;
+        if(isHead&&faceMask){
+          // Preserve the dark eye, nostril and lip shapes as negative spaces between the ivory dots.
+          weight=.012+Math.pow(lum,2.05)*.20+edge*.92;
+        }else if(isHead){
+          // Edge-led sampling keeps individual hair waves visible instead of making a solid white cap.
+          weight=.008+Math.pow(lum,1.45)*.075+edge*.78;
+        }else{
+          // A lower but steady body density keeps the shoulders and chest visible without overpowering the face.
+          weight=.010+Math.pow(lum,1.35)*.055+edge*.62;
+        }
+        if(lum<.025&&edge<.035)continue;
+        const candidate={
+          u:(x+(Math.random()-.5)*1.7)/w,
+          v:(y+(Math.random()-.5)*1.7)/h,
+          weight,
+          head:isHead?1:0,
+          size:.72+Math.random()*.55,
+          alpha:clamp(.34+lum*.34+edge*.30,.34,.82),
+          depth:isHead?(faceMask?.075:.028):0
+        };
+        (isHead?headPool:bodyPool).push(candidate);
       }
     }
-    if(candidates.length<2500)throw new Error('Not enough portrait detail was detected. Check public/elisa-reference.jpg.');
-    const points=new Array(DOT_COUNT);
-    for(let i=0;i<DOT_COUNT;i++){
-      const c=candidates[Math.floor(Math.random()*candidates.length)];
-      points[i]={...c,x:c.x+(Math.random()-.5)*.0015,y:c.y+(Math.random()-.5)*.0015,seed:Math.random()};
-      if(i%3300===0)countEl.textContent=Math.min(94,Math.round(i/DOT_COUNT*94))+'%';
-    }
-    createDecorations(points);particleCount=points.length;
+    if(headPool.length<1200||bodyPool.length<500)throw new Error('Not enough face or bust detail was detected. Check public/elisa-reference.jpg.');
+    // Fixed quotas keep the face readable while retaining the full chest silhouette.
+    const selected=[...weightedSelect(headPool,40500),...weightedSelect(bodyPool,25500)];
+    const points=selected.map(c=>worldPoint(c.u,c.v,c.size,c.head,c.alpha,c.depth));
+    createDecorations(points);
+    particleCount=points.length;
     const pos=new Float32Array(particleCount*2),sizes=new Float32Array(particleCount),heads=new Float32Array(particleCount),seeds=new Float32Array(particleCount),alphas=new Float32Array(particleCount),depths=new Float32Array(particleCount);
-    for(let i=0;i<particleCount;i++){const p=points[i];pos[i*2]=p.x;pos[i*2+1]=p.y;sizes[i]=p.size;heads[i]=p.head;seeds[i]=p.seed;alphas[i]=p.alpha;depths[i]=p.depth}
+    for(let i=0;i<particleCount;i++){
+      const p=points[i];pos[i*2]=p.x;pos[i*2+1]=p.y;sizes[i]=p.size;heads[i]=p.head;seeds[i]=p.seed;alphas[i]=p.alpha;depths[i]=p.depth;
+      if(i%4000===0)countEl.textContent=Math.min(96,Math.round(i/particleCount*96))+'%';
+    }
     bindAttribute('aPosition',pos,2);bindAttribute('aSize',sizes,1);bindAttribute('aHead',heads,1);bindAttribute('aSeed',seeds,1);bindAttribute('aAlpha',alphas,1);bindAttribute('aDepth',depths,1);
   }
   function render(now){
@@ -224,13 +247,13 @@
   function init(){
     gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'high-performance'})||canvas.getContext('experimental-webgl');
     if(!gl)throw new Error('WebGL is unavailable. Enable hardware acceleration in Chrome.');
-    program=makeProgram();gl.useProgram(program);
+    program=makeProgram();gl.useProgram(program);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
     uniforms={uResolution:gl.getUniformLocation(program,'uResolution'),uPixelRatio:gl.getUniformLocation(program,'uPixelRatio'),uYaw:gl.getUniformLocation(program,'uYaw'),uTilt:gl.getUniformLocation(program,'uTilt'),uTime:gl.getUniformLocation(program,'uTime')};
     if(Object.values(uniforms).some(v=>v===null))throw new Error('A required WebGL shader uniform is missing.');
     resize();
     const image=new Image();image.onload=()=>{try{buildParticles(image);resize();countEl.textContent='100%';setTimeout(()=>loader.classList.add('done'),350);console.info('Elisa ready:',particleCount,'particles');requestAnimationFrame(render)}catch(err){showError(err.message||'Could not build Elisa portrait.')}};
     image.onerror=()=>showError('Could not load /elisa-reference.jpg. Keep it inside the public folder.');
-    image.src='/elisa-reference.jpg?v=5';
+    image.src='/elisa-reference.jpg?v=6';
   }
   window.addEventListener('resize',resize,{passive:true});
   window.addEventListener('pointermove',e=>{
