@@ -1,18 +1,24 @@
-# Elisa portrait fix
+# Elisa portrait WebGL fix
 
-This update replaces the old CDN-dependent portrait page with a self-contained WebGL point renderer.
+## Fixed
+- Vertex and fragment shaders now both explicitly declare `precision mediump float`, so the shared `uTime` uniform has matching precision.
+- WebGL program creation, shader compilation, and program linking are checked before uniform lookup.
+- Uniform locations are cached only after a successfully linked program exists.
+- Resize events are safe before and during initialization; they no longer call `getUniformLocation` with a missing/invalid program.
+- Updated portrait and image query versions to `v=4` to bypass stale browser caches.
+- Added a local SVG favicon to avoid the previous favicon 404.
 
-## Files changed
-- `public/elisa-portrait.html` — self-contained WebGL renderer, dark moss-black background, ivory-white particle portrait, head-only cursor motion, real image-load/error feedback, and no external Three.js CDN.
-- `public/elisa-reference.jpg` — the supplied portrait reference used as the particle source. It is sampled into points; the photo is not displayed as an image.
-- `components/JarvisOrb.tsx` — portrait iframe now uses a cache-busting URL and a dark fallback background.
+## Files
+- `public/elisa-portrait.html`
+- `public/elisa-reference.jpg`
+- `public/favicon.svg`
+- `components/JarvisOrb.tsx` (portrait iframe cache version)
 
-## Replace and deploy
-1. Extract the complete ZIP.
-2. Replace the old project folder with this extracted `elisa-ai-personal` folder (keep your own `.env` values; copy them into the new folder if you have any).
-3. From the project folder run `npm ci` and then `npm run build`.
-4. Push the project to GitHub and redeploy on Vercel.
-5. Open `/elisa-portrait.html` directly once. Then open the main app and press **ELISA PORTRAIT**.
-6. Hard-refresh with `Ctrl + Shift + R`.
+## Run locally
+```bash
+npm ci
+npm run build
+npm run dev
+```
 
-The portrait is built from approximately 66,000 glowing ivory points on a dark background. The head points respond to cursor movement; chest/shoulder points stay fixed.
+Open `/elisa-portrait.html` directly first, then open the main app.

@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#080b08">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <title>Elisa — Botanist of Light</title>
   <style>
     :root { color-scheme: dark; --bg:#080b08; --ivory:#f4f0df; --sage:#a9c79a; }
@@ -43,6 +45,7 @@
   const DOT_COUNT = 66000;
   const BG = [8/255, 11/255, 8/255, 1];
   let gl, program, buffers = [], particleCount = 0, startTime = performance.now();
+  let uniforms = null;
   let yaw = 0, targetYaw = 0, cursorX = 0, cursorY = 0, cursorPower = 0, targetPower = 0;
   let headPivotY = -0.10;
   let dustBuffer, dustCount = 0;
@@ -56,6 +59,7 @@
   }
   function compile(type, source) {
     const shader = gl.createShader(type);
+    if (!shader) throw new Error('WebGL could not allocate a shader. Try closing other graphics-heavy tabs.');
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
     if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
@@ -67,6 +71,7 @@
   }
   function makeProgram() {
     const vs = `
+      precision mediump float;
       attribute vec2 aPosition;
       attribute float aSize;
       attribute float aHead;
@@ -106,10 +111,19 @@
         gl_FragColor = vec4(ivory, core * vAlpha * twinkle);
       }`;
     const p = gl.createProgram();
-    gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
-    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+    if (!p) throw new Error('WebGL could not create a shader program.');
+    const vertexShader = compile(gl.VERTEX_SHADER, vs);
+    const fragmentShader = compile(gl.FRAGMENT_SHADER, fs);
+    gl.attachShader(p, vertexShader);
+    gl.attachShader(p, fragmentShader);
     gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'Shader link failed');
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      const message = gl.getProgramInfoLog(p) || 'Shader link failed';
+      gl.deleteProgram(p);
+      throw new Error(message);
+    }
+    gl.deleteShader(vertexShader);
+    gl.deleteShader(fragmentShader);
     return p;
   }
   function resize() {
@@ -117,7 +131,16 @@
     const w = Math.max(1, Math.floor(innerWidth * dpr));
     const h = Math.max(1, Math.floor(innerHeight * dpr));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    if (gl) { gl.viewport(0, 0, w, h); gl.uniform2f(gl.getUniformLocation(program, 'uResolution'), innerWidth, innerHeight); gl.uniform1f(gl.getUniformLocation(program, 'uPixelRatio'), dpr); }
+    if (gl) {
+      gl.viewport(0, 0, w, h);
+      // Resize can fire before WebGL initialization finishes. Never query uniforms
+      // until a successfully linked program and its locations are available.
+      if (program && uniforms) {
+        gl.useProgram(program);
+        if (uniforms.uResolution) gl.uniform2f(uniforms.uResolution, innerWidth, innerHeight);
+        if (uniforms.uPixelRatio) gl.uniform1f(uniforms.uPixelRatio, dpr);
+      }
+    }
   }
   function silhouetteAllows(nx, ny) {
     // A soft portrait-shaped crop keeps the dark room behind the subject out of the point cloud.
@@ -210,15 +233,24 @@
     gl.clearColor(BG[0],BG[1],BG[2],BG[3]);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(program);
-    gl.uniform1f(gl.getUniformLocation(program,'uYaw'),yaw);
-    gl.uniform1f(gl.getUniformLocation(program,'uTime'),t);
+    if (uniforms) {
+      if (uniforms.uYaw) gl.uniform1f(uniforms.uYaw,yaw);
+      if (uniforms.uTime) gl.uniform1f(uniforms.uTime,t);
+    }
     gl.drawArrays(gl.POINTS,0,particleCount);
     requestAnimationFrame(render);
   }
   function init() {
     gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'high-performance'}) || canvas.getContext('experimental-webgl');
     if(!gl) throw new Error('WebGL is unavailable. Please enable hardware acceleration in Chrome.');
-    program=makeProgram();gl.useProgram(program);
+    program=makeProgram();
+    gl.useProgram(program);
+    uniforms = {
+      uResolution: gl.getUniformLocation(program, 'uResolution'),
+      uPixelRatio: gl.getUniformLocation(program, 'uPixelRatio'),
+      uYaw: gl.getUniformLocation(program, 'uYaw'),
+      uTime: gl.getUniformLocation(program, 'uTime')
+    };
     resize();
     const image=new Image();
     image.onload=()=>{
@@ -232,7 +264,7 @@
       }catch(err){showError(err.message||'Could not build Elisa portrait.');}
     };
     image.onerror=()=>showError('Could not load /elisa-reference.jpg. Make sure this file is inside the project public folder.');
-    image.src='/elisa-reference.jpg?v=3';
+    image.src='/elisa-reference.jpg?v=4';
   }
   window.addEventListener('resize',resize,{passive:true});
   window.addEventListener('pointermove',e=>{
