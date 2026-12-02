@@ -17,6 +17,8 @@ export interface OrbSceneApi {
   setVoiceLevel(level: number): void;
   /** Set continuous camera orbit speed in radians per second; zero stops. */
   setAutoSpin(speed: number): void;
+  blast(): void;
+  merge(): void;
   dispose(): void;
 }
 
@@ -703,7 +705,13 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
   let disposed = false;
   let voiceLevel = 0; // 0..1, driven externally while ELISA is speaking
   let autoSpinSpeed = 0;
+  let blastTime = 0;
+  let mergeTime = 0;
   let previousFrameTime = 0;
+
+  function surgeSafe(t: number) {
+    return Math.max(0, Math.sin(t * 0.4)) * 0.12;
+  }
 
   function animate() {
     if (disposed) return;
@@ -712,6 +720,13 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
     const dt = previousFrameTime ? Math.min(0.05, t - previousFrameTime) : 0;
     previousFrameTime = t;
     if (autoSpinSpeed !== 0 && dt > 0) rotateBy(autoSpinSpeed * dt, 0);
+    blastTime = Math.max(0, blastTime - dt);
+    mergeTime = Math.max(0, mergeTime - dt);
+    const blastPulse = blastTime > 0 ? Math.sin((1 - blastTime / 1.35) * Math.PI) : 0;
+    const mergePulse = mergeTime > 0 ? Math.sin((1 - mergeTime / 1.1) * Math.PI) : 0;
+    outerShell.scale.setScalar(1 + blastPulse * 0.30 - mergePulse * 0.12);
+    panelGroup.scale.setScalar(1 + blastPulse * 0.20 - mergePulse * 0.08);
+    innerCore.scale.setScalar(1 + surgeSafe(t) + blastPulse * 0.75 + mergePulse * 0.32);
 
     // Outer shell rotation
     outerShell.rotation.y += 0.0015;
@@ -813,7 +828,7 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
     }
 
     // Bloom pulse — base idle shimmer plus a boost while ELISA is speaking
-    bloom.strength = 1.6 + Math.sin(t * 0.8) * 0.3 + voiceLevel * 1.4;
+    bloom.strength = 1.6 + Math.sin(t * 0.8) * 0.3 + voiceLevel * 1.4 + blastPulse * 2.2 + mergePulse * 0.8;
 
     // Update chromatic aberration time
     chromaticPass.uniforms.uTime.value = t;
@@ -873,6 +888,8 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
     setAutoSpin: (speed: number) => {
       autoSpinSpeed = THREE.MathUtils.clamp(speed, -4, 4);
     },
+    blast: () => { blastTime = 1.35; mergeTime = 0; },
+    merge: () => { mergeTime = 1.1; blastTime = 0; },
     dispose,
   };
 }

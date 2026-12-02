@@ -154,3 +154,14 @@ For a clean install and production check:
 npm ci
 npm run build
 ```
+
+## ELISA Desktop companion (Windows)
+
+For spoken commands that launch installed Windows applications and keep Elisa in the system tray, use the desktop companion rather than the Vercel website:
+
+1. Install Node.js 22 LTS or newer compatible with this project.
+2. Run `START-ELISA-DESKTOP.bat` (it runs `npm install`, builds the web UI, then starts Electron).
+3. Grant microphone permission and press **TALK TO ELISA** once.
+4. Closing the window hides Elisa in the system tray. Reopen with the tray menu or `Ctrl+Shift+Space`. Quit from the tray menu.
+
+See `DESKTOP-VOICE-CONTROLS.md` for supported app names and spoken orb commands. The desktop bridge intentionally uses an allowlist for app launching; unknown spoken executable names are not executed.

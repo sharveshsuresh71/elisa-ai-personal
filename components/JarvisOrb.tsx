@@ -18,6 +18,15 @@ type SpeechRecognitionLike = {
   start(): void;
   stop(): void;
 };
+declare global {
+  interface Window {
+    elisaDesktop?: {
+      openApp: (name: string) => Promise<{ ok: boolean; message?: string }>;
+      openUrl: (url: string) => Promise<{ ok: boolean; message?: string }>;
+      isDesktop: boolean;
+    };
+  }
+}
 type SpeechRecognitionWindow = Window & {
   SpeechRecognition?: new () => SpeechRecognitionLike;
   webkitSpeechRecognition?: new () => SpeechRecognitionLike;
@@ -125,50 +134,74 @@ export default function JarvisOrb() {
     if (!command) return;
 
     if (/\b(stop|halt)\b.*\b(roll|spin|orb)\b|\bstop\s+rolling\b|\bstop\s+spinning\b/.test(command)) {
-      sceneRef.current?.setAutoSpin(0);
-      setCommandMessage("ORB ROTATION STOPPED");
-      return;
+      sceneRef.current?.setAutoSpin(0); setCommandMessage("ORB ROTATION STOPPED"); return;
     }
     if (/\b(roll|spin|rotate)\b.*\b(fast|quick|faster)\b/.test(command)) {
-      sceneRef.current?.setAutoSpin(2.7);
-      setCommandMessage("ORB ROLLING · FAST");
-      return;
+      sceneRef.current?.setAutoSpin(2.7); setCommandMessage("ORB ROLLING · FAST"); return;
     }
     if (/\b(roll|spin|rotate)\b.*\b(slow|slowly|gentle)\b/.test(command)) {
-      sceneRef.current?.setAutoSpin(0.55);
-      setCommandMessage("ORB ROLLING · SLOW");
-      return;
+      sceneRef.current?.setAutoSpin(0.55); setCommandMessage("ORB ROLLING · SLOW"); return;
+    }
+    if (/\b(rotate|turn|spin)\s+(left|counterclockwise)\b/.test(command)) {
+      sceneRef.current?.setAutoSpin(-1.25); setCommandMessage("ORB ROTATING · LEFT"); return;
+    }
+    if (/\b(rotate|turn|spin)\s+(right|clockwise)\b/.test(command)) {
+      sceneRef.current?.setAutoSpin(1.25); setCommandMessage("ORB ROTATING · RIGHT"); return;
+    }
+    if (/\b(blast|explode|burst|energy blast)\b/.test(command)) {
+      sceneRef.current?.setAutoSpin(0); sceneRef.current?.blast(); setCommandMessage("ORB ENERGY BURST"); return;
+    }
+    if (/\b(join|merge|combine|reassemble)\b/.test(command)) {
+      sceneRef.current?.setAutoSpin(0); sceneRef.current?.merge(); setCommandMessage("ORB COMPONENTS MERGING"); return;
     }
     if (/\b(reset|home)\b.*\b(orb|view)\b|\breset orb\b/.test(command)) {
-      sceneRef.current?.setAutoSpin(0);
-      sceneRef.current?.resetView();
-      setCommandMessage("ORB VIEW RESET");
-      return;
+      sceneRef.current?.setAutoSpin(0); sceneRef.current?.resetView(); setCommandMessage("ORB VIEW RESET"); return;
     }
-    if (/\bzoom\s+in\b/.test(command)) {
-      sceneRef.current?.zoomIn();
-      setCommandMessage("ORB ZOOMED IN");
-      return;
-    }
-    if (/\bzoom\s+out\b/.test(command)) {
-      sceneRef.current?.zoomOut();
-      setCommandMessage("ORB ZOOMED OUT");
-      return;
-    }
+    if (/\bzoom\s+in\b/.test(command)) { sceneRef.current?.zoomIn(); setCommandMessage("ORB ZOOMED IN"); return; }
+    if (/\bzoom\s+out\b/.test(command)) { sceneRef.current?.zoomOut(); setCommandMessage("ORB ZOOMED OUT"); return; }
 
-    const playMatch = command.match(/\b(?:open|launch)\s+youtube\s*(?:and\s*)?(?:play|search\s+for)?\s*(.*)$/i)
+    const siteMatch = command.match(/\b(?:open|launch|go to|visit)\s+(?:the\s+)?(?:website\s+)?([a-z0-9.-]+\.[a-z]{2,})(?:\s|$)/i);
+    const youtubeMatch = command.match(/\b(?:open|launch)\s+youtube\s*(?:and\s*)?(?:play|search\s+for)?\s*(.*)$/i)
       || command.match(/\bplay\s+(.+?)\s+on\s+youtube\b/i);
-    if (playMatch) {
-      let query = (playMatch[1] || "").trim().replace(/^(this|it|something)$/i, "");
-      const url = query
-        ? `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`
-        : "https://www.youtube.com/";
-      setCommandMessage(query ? `OPENING YOUTUBE · ${query.toUpperCase()}` : "OPENING YOUTUBE");
-      const opened = window.open(url, "_blank", "noopener,noreferrer");
-      if (!opened) window.location.assign(url);
+    if (youtubeMatch) {
+      const query=(youtubeMatch[1]||"").trim();
+      const url=query?`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`:"https://www.youtube.com/";
+      setCommandMessage(query?`OPENING YOUTUBE · ${query.toUpperCase()}`:"OPENING YOUTUBE");
+      if (window.elisaDesktop?.isDesktop) void window.elisaDesktop.openUrl(url);
+      else { const opened=window.open(url,"_blank","noopener,noreferrer"); if(!opened) window.location.assign(url); }
+      return;
+    }
+    if (siteMatch) {
+      const host=siteMatch[1].toLowerCase(); const url=`https://${host}`;
+      setCommandMessage(`OPENING WEBSITE · ${host.toUpperCase()}`);
+      if (window.elisaDesktop?.isDesktop) void window.elisaDesktop.openUrl(url);
+      else { const opened=window.open(url,"_blank","noopener,noreferrer"); if(!opened) window.location.assign(url); }
       return;
     }
 
+    const appMatch=command.match(/\b(?:open|launch|start)\s+(?:the\s+)?([a-z0-9 ._-]+)$/i);
+    if (appMatch) {
+      const app=appMatch[1].trim().replace(/\s+(please|now)$/i, "");
+      const appAliases: Record<string,string> = {
+        "chrome":"chrome", "google chrome":"chrome", "browser":"chrome", "edge":"edge", "microsoft edge":"edge", "firefox":"firefox", "brave":"brave",
+        "notepad":"notepad", "calculator":"calculator", "calc":"calculator", "file explorer":"explorer", "explorer":"explorer", "task manager":"taskmgr", "paint":"mspaint",
+        "vs code":"code", "visual studio code":"code", "vscode":"code", "spotify":"spotify", "discord":"discord", "steam":"steam", "vlc":"vlc", "obs":"obs",
+        "word":"word", "microsoft word":"word", "excel":"excel", "powerpoint":"powerpoint", "teams":"teams", "whatsapp":"whatsapp", "telegram":"telegram", "settings":"ms-settings:"
+      };
+      const target=appAliases[app];
+      if (target && window.elisaDesktop?.isDesktop) {
+        setCommandMessage(`LAUNCHING APP · ${app.toUpperCase()}`);
+        void window.elisaDesktop.openApp(target).then(result => setCommandMessage(result.ok ? `OPENED · ${app.toUpperCase()}` : `COULD NOT OPEN · ${app.toUpperCase()}`));
+      } else if (target) {
+        const links: Record<string,string>={chrome:"https://www.google.com",edge:"https://www.microsoft.com/edge",spotify:"https://open.spotify.com",discord:"https://discord.com/app",code:"https://vscode.dev",notepad:"https://www.google.com/search?q=online+notepad",calculator:"https://www.google.com/search?q=calculator",explorer:"https://drive.google.com", "ms-settings:":"https://support.microsoft.com/windows"};
+        const url=links[target]; setCommandMessage(`OPENING WEB ALTERNATIVE · ${app.toUpperCase()}`); window.open(url,"_blank","noopener,noreferrer");
+      } else if (!target && ["google","github","chatgpt","gmail","youtube","whatsapp web"].includes(app)) {
+        const site: Record<string,string>={google:"https://google.com",github:"https://github.com",chatgpt:"https://chatgpt.com",gmail:"https://mail.google.com",youtube:"https://youtube.com","whatsapp web":"https://web.whatsapp.com"};
+        setCommandMessage(`OPENING · ${app.toUpperCase()}`);
+        if(window.elisaDesktop?.isDesktop) void window.elisaDesktop.openUrl(site[app]); else window.open(site[app],"_blank","noopener,noreferrer");
+      } else { setCommandMessage(`APP NOT IN LAUNCH LIST · ${app.toUpperCase()}`); }
+      return;
+    }
     setCommandMessage(`HEARD: ${spoken.toUpperCase().slice(0, 48)}`);
   }, []);
 
@@ -208,7 +241,7 @@ export default function JarvisOrb() {
     };
     recognitionRef.current = recognition;
     commandModeRef.current = true;
-    setCommandMessage("LISTENING FOR ORB / YOUTUBE COMMANDS");
+    setCommandMessage(window.elisaDesktop?.isDesktop ? "ELISA DESKTOP · BACKGROUND LISTENING" : "LISTENING · KEEP THIS TAB OPEN");
     try {
       recognition.start();
     } catch {
