@@ -10,3 +10,10 @@
 ## Known limits
 - YouTube search embeds can be blocked for some videos or regions (YouTube error messages appear inside the card).
 - Browser voice commands still depend on Chrome or Edge speech recognition.
+
+## Portrait update
+- Source image is now the bright reference photo (public/elisa-reference.jpg).
+- Background is excluded automatically; skin, hair and features are densest, with a smooth random dot distribution (about 150k dots).
+- Face area has extra weight for a softer, readable face; lace outside the face is calmer.
+- Eyes do not blink or shift. Head sway is under 3 degrees.
+- Portrait URL cache-busted to ?v=16 in JarvisOrb.tsx.

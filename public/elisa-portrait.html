@@ -49,7 +49,7 @@
   const errorEl=document.getElementById('error');
   const clockTime=document.getElementById('clockTime');
   const clockDate=document.getElementById('clockDate');
-  const DOT_COUNT=66000;
+  const DOT_COUNT=150000;
   const BG=[8/255,11/255,8/255,1];
   let gl=null,program=null,uniforms=null,particleCount=0,startTime=performance.now();
   let yaw=0,targetYaw=0,power=0,targetPower=0,buffers=[];
@@ -178,6 +178,7 @@
     const loc=gl.getAttribLocation(program,name);if(loc<0)throw new Error('Required shader attribute missing: '+name);
     gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,0,0);
   }
+  const BAYER4=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/16);
   function sampleCandidates(image){
     const off=document.createElement('canvas');
     const targetH=1308,scale=Math.min(1,targetH/image.naturalHeight);
@@ -186,31 +187,26 @@
     const ctx=off.getContext('2d',{willReadFrequently:true});
     if(!ctx)throw new Error('Could not prepare the uploaded Elisa reference image.');
     ctx.drawImage(image,0,0,w,h);
-    const pixels=ctx.getImageData(0,0,w,h).data,candidates=[],step=2;
-    let totalWeight=0;
-    // A fixed 3px sampling lattice prevents random clumps and preserves the
-    // source photograph's facial geometry. Weighting favours eyes, lips,
-    // hair boundaries and other high-information details without replacing them.
-    for(let py=2;py<h-2;py+=step){
-      const ny=py/h;
-      for(let px=2;px<w-2;px+=step){
-        const nx=px/w;if(!insidePortrait(nx,ny))continue;
-        const k=(py*w+px)*4;
-        const rawLum=(.2126*pixels[k]+.7152*pixels[k+1]+.0722*pixels[k+2])/255;
-        const lift=Math.pow(rawLum,.6);const lum=Math.max(0,Math.min(1,(lift-.2)*1.55));
-        const kl=k-4,kr=k+4,ku=k-w*4,kd=k+w*4;
-        const ll=(.2126*pixels[kl]+.7152*pixels[kl+1]+.0722*pixels[kl+2])/255;
-        const lr=(.2126*pixels[kr]+.7152*pixels[kr+1]+.0722*pixels[kr+2])/255;
-        const lu=(.2126*pixels[ku]+.7152*pixels[ku+1]+.0722*pixels[ku+2])/255;
-        const ld=(.2126*pixels[kd]+.7152*pixels[kd+1]+.0722*pixels[kd+2])/255;
-        const edge=Math.min(1,(Math.abs(lr-ll)+Math.abs(ld-lu))*2.0);
-        const local=Math.min(1,Math.abs(rawLum-(ll+lr+lu+ld)*.25)*4.0);
-        const eye=(((nx-.375)/.075)**2+((ny-.300)/.038)**2<1)||(((nx-.565)/.075)**2+((ny-.300)/.038)**2<1);
-        const mouth=((nx-.49)/.105)**2+((ny-.515)/.040)**2<1;
-        const hair=ny<.44&&(nx<.35||nx>.65);
-        const weight=Math.min(3.0,.04+Math.pow(lum,1.1)*2.0+edge*1.8+local*.9+(mouth?.25:0)+(hair?edge*.25:0));
+    const px=ctx.getImageData(0,0,w,h).data;
+    const L=new Float32Array(w*h);
+    for(let i=0;i<w*h;i++){const k=i*4;L[i]=(.2126*px[k]+.7152*px[k+1]+.0722*px[k+2])/255}
+    const candidates=[];let totalWeight=0;
+    // The photo is its own mask: flat near-white background (and plain white
+    // fabric) is dropped, while hair, features, lines and texture keep dots.
+    for(let y=3;y<h-3;y+=2){
+      for(let x=3;x<w-3;x+=2){
+        const i=y*w+x,lum=L[i];
+        const edge=Math.min(1,(Math.abs(L[i+1]-L[i-1])+Math.abs(L[i+w]-L[i-w]))*2.5);
+        if(lum>0.9&&edge<0.08)continue;
+        // Brightness drives density (skin and fabric go solid white); edges
+        // keep the hair, eyes, brows and lips readable against the dark side.
+        const fx=(x/w-.55)/.22,fy=(y/h-.38)/.25;const inFace=fx*fx+fy*fy<1;
+        const weight=inFace
+          ? Math.min(3.0,.16+Math.pow(lum,1.1)*1.5+edge*1.4)
+          : Math.min(3.0,.08+Math.pow(lum,1.3)*1.0+edge*.45);
         totalWeight+=weight;
-        candidates.push({nx,ny,lum,edge,local,weight,cumulative:totalWeight});
+        const t=BAYER4[((y>>1)&3)*4+((x>>1)&3)];
+        candidates.push({nx:x/w,ny:y/h,lum,edge,local:0,weight,t,cumulative:totalWeight});
       }
     }
     if(candidates.length<20000||totalWeight<=0)throw new Error('The portrait mask did not contain enough source pixels.');
@@ -219,29 +215,34 @@
   function buildParticles(image){
     const pool=sampleCandidates(image),points=[];
     const targetCount=DOT_COUNT;
-    // Systematic weighted sampling: evenly spaced cumulative-weight targets
-    // avoid the noisy repeated clumps caused by random sampling with replacement.
-    const interval=pool.totalWeight/targetCount;
-    let candidateIndex=0,lastIndex=-1;
-    const firstOffset=Math.random()*interval;
-    for(let i=0;i<targetCount;i++){
-      const target=firstOffset+i*interval;
-      while(candidateIndex<pool.candidates.length-1 && pool.candidates[candidateIndex].cumulative<target)candidateIndex++;
-      // Keep each source location unique while preserving the weighted order.
-      if(candidateIndex<=lastIndex)candidateIndex=lastIndex+1;
-      if(candidateIndex>=pool.candidates.length)candidateIndex=pool.candidates.length-1;
-      const c=pool.candidates[candidateIndex];lastIndex=candidateIndex;
+    // Independent weighted sampling: each candidate pixel is kept with a
+    // probability proportional to its weight. This avoids the row-by-row
+    // density bands that systematic sampling over a row-major list creates.
+    // Solve for the scale k so the expected kept count matches targetCount,
+    // accounting for the probability cap at 1.
+    let lo=0,hi=targetCount/Math.max(1e-6,pool.totalWeight)*4;
+    for(let it=0;it<40;it++){
+      const mid=(lo+hi)/2;let expected=0;
+      for(const c of pool.candidates)expected+=Math.min(1,c.weight*mid);
+      if(expected<targetCount)lo=mid;else hi=mid;
+    }
+    const k=(lo+hi)/2;
+    const picked=[];
+    for(const c of pool.candidates){if(Math.random()<Math.min(1,c.weight*k))picked.push(c)}
+    if(picked.length<targetCount*0.9)throw new Error('Portrait sampling produced too few particles.');
+    for(let i=0;i<picked.length;i++){
+      const c=picked[i];
       const nx=c.nx+(Math.random()-.5)*.0026,ny=c.ny+(Math.random()-.5)*.0016;
       const x=(nx-.5)*1.08,y=.78-ny*1.55;
       const head=ny<.665?1:0;
       const detail=Math.min(1,c.edge*.70+c.local*.50);
       // Clean white dots: bright, dense, and steady (no per-dot flicker).
-      let alpha=.82+c.lum*.18;
+      let alpha=.72+c.lum*.28;
       alpha=Math.max(.35,Math.min(1.0,alpha+detail*.12));
-      const size=2.05+detail*.55+Math.random()*.12;
+      const size=1.7+detail*.35+Math.random()*.1;
       const depth=(c.lum-.38)*.06;
       points.push({x,y,size,alpha,head,seed:Math.random(),dust:0,eye:0,depth});
-      if(i%5500===0)countEl.textContent=Math.min(94,Math.round(40+i/targetCount*54))+'%';
+      if(i%5500===0)countEl.textContent=Math.min(94,Math.round(40+i/picked.length*54))+'%';
     }
     // Sparse atmospheric dust lives outside the portrait silhouette only.
     for(let i=0;i<0;i++)points.push({x:(Math.random()-.5)*1.85,y:(Math.random()-.5)*1.85,size:.48+Math.random()*.34,alpha:.12,head:0,seed:Math.random(),dust:1,eye:0,depth:0});
@@ -252,7 +253,7 @@
   }
   function loadReference(){
     return new Promise((resolve,reject)=>{
-      const xhr=new XMLHttpRequest();xhr.open('GET','/elisa-reference.jpg?v=15',true);xhr.responseType='blob';
+      const xhr=new XMLHttpRequest();xhr.open('GET','/elisa-reference.jpg?v=16',true);xhr.responseType='blob';
       xhr.onprogress=e=>{if(e.lengthComputable)countEl.textContent=Math.min(35,Math.round(e.loaded/e.total*35))+'%'};
       xhr.onerror=()=>reject(new Error('Could not download /elisa-reference.jpg. Confirm the file exists in the public folder.'));
       xhr.onload=()=>{
