@@ -43,8 +43,7 @@ export default function JarvisOrb() {
   const [status, setStatus] = useState<TrackerStatus>({ hands: 0, mode: "idle" });
   const [error, setError] = useState<string | null>(null);
   const [portrait, setPortrait] = useState(true);
-  const [voiceCommands, setVoiceCommands] = useState(false);
-  const [commandMessage, setCommandMessage] = useState("VOICE COMMANDS READY");
+  const [commandMessage, setCommandMessage] = useState("SAY: ELISA, ROLL FAST · OPEN YOUTUBE AND PLAY…");
 
   const voice = useVoiceAgent({
     onVoiceLevel: (level) => {
@@ -170,7 +169,6 @@ export default function JarvisOrb() {
       commandModeRef.current = false;
       recognitionRef.current?.stop();
       recognitionRef.current = null;
-      setVoiceCommands(false);
       setCommandMessage("VOICE COMMANDS PAUSED");
       return;
     }
@@ -202,14 +200,12 @@ export default function JarvisOrb() {
     };
     recognitionRef.current = recognition;
     commandModeRef.current = true;
-    setVoiceCommands(true);
     setCommandMessage("LISTENING FOR ORB / YOUTUBE COMMANDS");
     try {
       recognition.start();
     } catch {
       commandModeRef.current = false;
       recognitionRef.current = null;
-      setVoiceCommands(false);
       setCommandMessage("MICROPHONE COULD NOT START");
     }
   }, [executeVoiceCommand]);
@@ -270,14 +266,19 @@ export default function JarvisOrb() {
         </div>
         {error && <div className="hud-error">{error}</div>}
         <div className="hud-row">
-          <button type="button" className="hud-btn" aria-pressed={voice.state === "connected"} onClick={voice.state === "connected" ? voice.disconnect : () => void voice.connect()} disabled={voice.state === "connecting"}>
-            {voice.state === "connecting" ? "CONNECTING…" : voice.state === "connected" ? (voice.elisaSpeaking ? "ELISA SPEAKING" : "LISTENING…") : "TALK TO ELISA"}
+          <button type="button" className="hud-btn" aria-pressed={voice.state === "connected"} onClick={() => {
+            if (voice.state === "connected") {
+              if (commandModeRef.current) toggleVoiceCommands();
+              voice.disconnect();
+            } else {
+              void voice.connect();
+              if (!commandModeRef.current) toggleVoiceCommands();
+            }
+          }} disabled={voice.state === "connecting"}>
+            {voice.state === "connecting" ? "CONNECTING…" : voice.state === "connected" ? (voice.elisaSpeaking ? "ELISA SPEAKING" : "ELISA LISTENING…") : "TALK TO ELISA"}
           </button>
         </div>
         {voice.error && <div className="hud-error">{voice.error}</div>}
-        <div className="hud-row">
-          <button type="button" className="hud-btn" aria-pressed={voiceCommands} onClick={toggleVoiceCommands}>{voiceCommands ? "VOICE COMMANDS ON" : "VOICE COMMANDS OFF"}</button>
-        </div>
         <div className="command-status" aria-live="polite">{commandMessage}</div>
         <div className="hud-row">
           <button type="button" className="hud-btn" aria-pressed={cameraOn} onClick={toggleGestures} disabled={camera === "starting"}>{camera === "starting" ? "INITIALIZING…" : cameraOn ? "GESTURES ON" : "GESTURES OFF"}</button>
