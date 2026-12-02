@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080b08">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <title>Elisa — Botanist of Light</title>
+  <style>
+    :root{color-scheme:dark;--bg:#080b08;--ivory:#f4f0df;--sage:#a9c79a;--line:#a9c79a55}
+    *{box-sizing:border-box}
+    html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--bg)!important}
+    body{color:var(--ivory);font-family:Georgia,"Times New Roman",serif}
+    #stage{position:fixed;inset:0;width:100vw;height:100vh;display:block;background:#080b08;min-width:100%;min-height:100%}
+    .grain{position:fixed;inset:-40%;pointer-events:none;opacity:.025;mix-blend-mode:screen;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 1.2s steps(4) infinite}
+    @keyframes grain{0%{transform:translate(0,0)}50%{transform:translate(1%,-1%)}100%{transform:translate(0,0)}}
+    .brand{position:fixed;top:20px;left:28px;z-index:3;color:#a9c79a;font:10px Arial,sans-serif;letter-spacing:.38em;pointer-events:none;text-shadow:0 0 12px #a9c79a55}
+    .brand b{display:block;margin-top:3px;color:#eee8d7;font:25px Georgia,serif;letter-spacing:0}
+    .clock{position:fixed;top:20px;right:28px;z-index:3;min-width:174px;text-align:right;color:#a9c79a;font:9px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.17em;text-shadow:0 0 12px #a9c79a44;pointer-events:none}
+    .clock .time{display:block;color:#f4f0df;font-size:19px;letter-spacing:.12em;font-weight:500}
+    .clock .date{display:block;color:#a9c79a;font-size:9px;letter-spacing:.16em}
+    .clock .status{display:block;color:#71836b;font-size:8px;letter-spacing:.2em;margin-top:3px}
+    .caption{position:fixed;left:4vw;bottom:5vh;z-index:3;color:#e9e2cf;font:13px Arial,sans-serif;pointer-events:none;letter-spacing:.04em}
+    .tag{position:fixed;right:4vw;bottom:5vh;z-index:3;color:#aab99a;font:12px Arial,sans-serif;pointer-events:none;letter-spacing:.05em}
+    .loader{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(8,11,8,.52);transition:opacity .9s ease}
+    .loader.done{opacity:0;pointer-events:none}
+    .ring{width:92px;height:92px;border:1px solid #60705b;border-top-color:#f4f0df;border-radius:50%;display:grid;place-items:center;color:#f4f0df;font:12px ui-monospace,monospace;letter-spacing:.08em;box-shadow:0 0 28px #d9e8c411}
+    #error{display:none;position:fixed;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,540px);padding:18px 20px;border:1px solid #a9c79a66;border-radius:8px;background:#0b100bf2;color:#eee8d7;font:13px/1.5 Arial,sans-serif;text-align:center}
+    #error.show{display:block}
+    @media(max-width:600px){.brand{top:14px;left:16px}.clock{top:14px;right:16px;min-width:130px}.clock .time{font-size:16px}.caption{bottom:20px;left:16px;font-size:11px}.tag{bottom:20px;right:16px;font-size:10px}}
+  </style>
+</head>
+<body>
+  <canvas id="stage" aria-label="Elisa, a living portrait"></canvas>
+  <div class="grain"></div>
+  <div class="brand">E · L · I · S · A<b>Elisa.</b></div>
+  <div class="clock" aria-label="Local date and time"><span class="time" id="clockTime">--:--:--</span><span class="date" id="clockDate">LOADING DATE</span><span class="status">ELISA SYSTEM · ONLINE</span></div>
+  <div class="caption">Grows quiet things with AI</div>
+  <div class="tag">A botanist made of light</div>
+  <div class="loader" id="loader"><div class="ring" id="count">0%</div></div>
+  <div id="error" role="alert"></div>
+<script>
+(() => {
+  'use strict';
+  // The page shows the real photograph, cut out from its backdrop, and moves it
+  // with small, physically plausible motion. Eyes, nose and mouth are never warped:
+  // the head turns rigidly, and only the hair and the chest move on their own.
+  const canvas=document.getElementById('stage');
+  const countEl=document.getElementById('count');
+  const loader=document.getElementById('loader');
+  const errorEl=document.getElementById('error');
+  const clockTime=document.getElementById('clockTime');
+  const clockDate=document.getElementById('clockDate');
+
+  const CUTOUT_SRC='elisa-cutout.png?v=1';   // transparent RGBA cutout, padded by PAD px
+  const HAIR_SRC='elisa-hair.png?v=1';       // grey map: 1 = hair strands that may sway
+  const REF_W=1199, REF_H=1312, PAD=64;      // size of the source photo and its padding
+  const DUST_COUNT=240;
+  const BG=[8/255,11/255,8/255,1];
+
+  let gl=null, photoLoc=null, dustLoc=null;
+  let quadBuf=null, dustBuf=null, photoTex=null, hairTex=null;
+  let aspect=REF_W/REF_H, fit=[1,1], dpr=1, startTime=performance.now();
+  let pointerX=0, targetPointerX=0, level=0, targetLevel=0;
+  let neckUv=[0,0], headY=[0,0], chestY=[0,0];
+
+  function updateClock(){
+    const now=new Date();
+    clockTime.textContent=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(now);
+    clockDate.textContent=new Intl.DateTimeFormat(undefined,{weekday:'short',day:'2-digit',month:'short',year:'numeric'}).format(now).toUpperCase();
+  }
+  updateClock(); setInterval(updateClock,1000);
+
+  function showError(message){
+    errorEl.textContent=message; errorEl.classList.add('show');
+    countEl.textContent='ERROR'; console.error('[Elisa live]',message);
+  }
+
+  const VS_PHOTO=`
+    precision highp float;
+    attribute vec2 aCorner;
+    uniform vec2 uFit;
+    varying vec2 vUv;
+    void main(){
+      vUv=vec2(aCorner.x*0.5+0.5,0.5-aCorner.y*0.5);
+      gl_Position=vec4(aCorner*uFit,0.0,1.0);
+    }`;
+
+  const FS_PHOTO=`
+    precision highp float;
+    varying vec2 vUv;
+    uniform sampler2D uTex;
+    uniform sampler2D uHair;
+    uniform float uTime;
+    uniform float uAspect;
+    uniform float uReveal;
+    uniform float uSweep;
+    uniform float uPointerX;
+    uniform vec2 uNeck;
+    uniform vec2 uHeadRange;
+    uniform vec2 uChestRange;
+    void main(){
+      vec2 uv=vUv;
+      float wh=1.0-smoothstep(uHeadRange.x,uHeadRange.y,uv.y);   // head: above the neck
+      float wc=smoothstep(uChestRange.x,uChestRange.y,uv.y);     // chest: shoulders and below
+      float hy=smoothstep(0.25,0.9,uv.y);                         // hair ends move most
+      float hw=texture2D(uHair,uv).r;                             // hair strands only
+
+      float breath=sin(uTime*1.05);
+      // Head: a rigid turn of about 1 to 2 degrees around the neck, plus a tiny nod with the breath.
+      float sway=0.017*sin(uTime*0.61)+0.007*sin(uTime*1.37+1.3)+uPointerX*0.012;
+      vec2 q=vec2(uv.x*uAspect,uv.y);
+      vec2 nk=vec2(uNeck.x*uAspect,uNeck.y);
+      vec2 d=q-nk;
+      float c=cos(sway),s=sin(sway);
+      vec2 r=nk+vec2(c*d.x-s*d.y,s*d.x+c*d.y);
+      q=mix(q,r,wh);
+      vec2 p=vec2(q.x/uAspect,q.y);
+      p.x+=0.0012*sin(uTime*0.61+0.4)*wh;
+      p.y+=0.0010*breath*wh;
+
+      // Chest: slow rise and fall with breathing.
+      p.y+=0.0016*breath*wc;
+
+      // Hair: strands drift at the sides and the ends move most. Skin is untouched.
+      p.x+=(0.0065*sin(uTime*0.83+uv.y*4.2)+0.0030*sin(uTime*1.9+uv.y*9.0+uv.x*5.0))*hw*hy;
+      p.y+=0.0016*sin(uTime*1.1+uv.x*6.0)*hw*hy;
+
+      if(p.x<0.0||p.x>1.0||p.y<0.0||p.y>1.0){gl_FragColor=vec4(0.0);return;}
+      vec4 col=texture2D(uTex,p);                                 // premultiplied RGBA
+      // The photo ends mid-garment: dissolve its lower edge into the dark page.
+      col*=1.0-smoothstep(0.83,0.955,p.y);
+
+      // A soft sheen glides across the hair; the skin is left alone.
+      float band=exp(-pow((uv.x+uv.y*0.4-uSweep)/0.09,2.0));
+      col.rgb=min(col.rgb+hw*band*0.12*col.a,vec3(col.a));
+      gl_FragColor=col*uReveal;
+    }`;
+
+  const VS_DUST=`
+    precision highp float;
+    attribute vec4 aRand;
+    uniform float uTime;
+    uniform float uDpr;
+    uniform float uLevel;
+    varying float vA;
+    void main(){
+      float y=fract(aRand.y-uTime*(0.012+aRand.z*0.02));
+      float x=aRand.x+0.02*sin(uTime*0.4+aRand.y*20.0);
+      gl_Position=vec4(x*2.0-1.0,y*2.0-1.0,0.0,1.0);
+      gl_PointSize=(1.2+aRand.w*2.4)*uDpr;
+      vA=(0.18+0.45*aRand.z)*(0.6+0.4*sin(uTime*1.3+aRand.x*40.0))*(1.0+uLevel*0.8);
+    }`;
+
+  const FS_DUST=`
+    precision mediump float;
+    varying float vA;
+    void main(){
+      vec2 q=gl_PointCoord-0.5;
+      float d=length(q);
+      if(d>0.5)discard;
+      float a=(1.0-smoothstep(0.1,0.5,d))*vA;
+      gl_FragColor=vec4(vec3(1.0,0.985,0.94)*a,a);
+    }`;
+
+  function compile(type,source){
+    const shader=gl.createShader(type);
+    if(!shader)throw new Error('WebGL could not allocate a shader. Close other graphics-heavy tabs and reload.');
+    gl.shaderSource(shader,source); gl.compileShader(shader);
+    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)){
+      const msg=gl.getShaderInfoLog(shader)||'Unknown shader compile error';
+      gl.deleteShader(shader); throw new Error(msg);
+    }
+    return shader;
+  }
+  function link(vsSource,fsSource,names){
+    const p=gl.createProgram();
+    if(!p)throw new Error('WebGL could not create a shader program.');
+    const v=compile(gl.VERTEX_SHADER,vsSource), f=compile(gl.FRAGMENT_SHADER,fsSource);
+    gl.attachShader(p,v); gl.attachShader(p,f); gl.linkProgram(p);
+    if(!gl.getProgramParameter(p,gl.LINK_STATUS)){
+      const msg=gl.getProgramInfoLog(p)||'Shader link failed';
+      throw new Error(msg);
+    }
+    gl.deleteShader(v); gl.deleteShader(f);
+    const locs={};
+    for(const n of names)locs[n]=gl.getAttribLocation(p,n);
+    return {program:p,locs};
+  }
+  function uniforms(program,names){
+    const u={};
+    for(const n of names)u[n]=gl.getUniformLocation(program,n);
+    return u;
+  }
+  function loadImage(src){
+    return new Promise((resolve,reject)=>{
+      const im=new Image();
+      im.onload=()=>resolve(im);
+      im.onerror=()=>reject(new Error('Could not load '+src+'. Keep elisa-cutout.png and elisa-hair.png beside this page.'));
+      im.src=src;
+    });
+  }
+  function makeTexture(image,premultiply){
+    const t=gl.createTexture();
+    if(!t)throw new Error('WebGL could not allocate a texture.');
+    gl.bindTexture(gl.TEXTURE_2D,t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,premultiply);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    return t;
+  }
+  // Maps a point in the original photo (0..1 of the photo's own frame) to padded texture UV.
+  function landmarks(imgW,imgH){
+    const toUv=(px,py)=>[(px*REF_W+PAD)/imgW,(py*REF_H+PAD)/imgH];
+    neckUv=toUv(0.55,0.60);                       // base of the neck: the head pivots here
+    headY=[toUv(0,0.50)[1],toUv(0,0.64)[1]];      // head weight: full above 0.50, gone below 0.64
+    chestY=[toUv(0,0.66)[1],toUv(0,0.85)[1]];     // chest weight: starts at 0.66, full at 0.85
+  }
+  function resize(){
+    dpr=Math.min(window.devicePixelRatio||1,2);
+    const w=Math.max(1,Math.floor(innerWidth*dpr)), h=Math.max(1,Math.floor(innerHeight*dpr));
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+    // Fit the whole padded photo: the figure fills 96% of the height, capped at 98% of the width.
+    let sy=0.96, sx=sy*aspect*(innerHeight/innerWidth);
+    if(sx>0.98){const k=0.98/sx; sx*=k; sy*=k}
+    fit=[sx,sy];
+  }
+  function bindCorners(){
+    gl.bindBuffer(gl.ARRAY_BUFFER,quadBuf);
+    gl.enableVertexAttribArray(photoLoc.locs.aCorner);
+    gl.vertexAttribPointer(photoLoc.locs.aCorner,2,gl.FLOAT,false,0,0);
+  }
+  function bindDust(){
+    gl.bindBuffer(gl.ARRAY_BUFFER,dustBuf);
+    gl.enableVertexAttribArray(dustLoc.locs.aRand);
+    gl.vertexAttribPointer(dustLoc.locs.aRand,4,gl.FLOAT,false,0,0);
+  }
+  const clamp01=v=>Math.max(0,Math.min(1,v));
+  function render(now){
+    const t=(now-startTime)/1000;
+    pointerX+=(targetPointerX-pointerX)*0.04;
+    level+=(targetLevel-level)*0.05;
+    const reveal=1-Math.pow(1-clamp01(t/2.6),3);
+    const sweep=((t*0.085)%1.9)-0.45;
+
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.clearColor(BG[0],BG[1],BG[2],BG[3]);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+
+    // Dust drifts behind the portrait.
+    gl.useProgram(dustLoc.program);
+    bindDust();
+    gl.uniform1f(dustLoc.uTime,t);
+    gl.uniform1f(dustLoc.uDpr,dpr);
+    gl.uniform1f(dustLoc.uLevel,level);
+    gl.drawArrays(gl.POINTS,0,DUST_COUNT);
+
+    // The photograph itself.
+    gl.useProgram(photoLoc.program);
+    bindCorners();
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,photoTex);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,hairTex);
+    gl.uniform1i(photoLoc.uTex,0);
+    gl.uniform1i(photoLoc.uHair,1);
+    gl.uniform2f(photoLoc.uFit,fit[0],fit[1]);
+    gl.uniform1f(photoLoc.uTime,t);
+    gl.uniform1f(photoLoc.uAspect,aspect);
+    gl.uniform1f(photoLoc.uReveal,reveal);
+    gl.uniform1f(photoLoc.uSweep,sweep);
+    gl.uniform1f(photoLoc.uPointerX,pointerX);
+    gl.uniform2f(photoLoc.uNeck,neckUv[0],neckUv[1]);
+    gl.uniform2f(photoLoc.uHeadRange,headY[0],headY[1]);
+    gl.uniform2f(photoLoc.uChestRange,chestY[0],chestY[1]);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+
+    requestAnimationFrame(render);
+  }
+
+  async function init(){
+    gl=canvas.getContext('webgl',{alpha:false,antialias:true,premultipliedAlpha:true,powerPreference:'high-performance'});
+    if(!gl)throw new Error('WebGL is unavailable. Enable hardware acceleration in Chrome and reload.');
+
+    photoLoc=link(VS_PHOTO,FS_PHOTO,['aCorner']);
+    Object.assign(photoLoc,uniforms(photoLoc.program,['uTex','uHair','uTime','uAspect','uReveal','uSweep','uPointerX','uNeck','uHeadRange','uChestRange','uFit']));
+    dustLoc=link(VS_DUST,FS_DUST,['aRand']);
+    Object.assign(dustLoc,uniforms(dustLoc.program,['uTime','uDpr','uLevel']));
+
+    const quad=new Float32Array([-1,-1,1,-1,-1,1,1,1]);
+    quadBuf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,quadBuf); gl.bufferData(gl.ARRAY_BUFFER,quad,gl.STATIC_DRAW);
+
+    const dust=new Float32Array(DUST_COUNT*4);
+    for(let i=0;i<DUST_COUNT;i++){
+      dust[i*4]=Math.random(); dust[i*4+1]=Math.random(); dust[i*4+2]=Math.random(); dust[i*4+3]=Math.random();
+    }
+    dustBuf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,dustBuf); gl.bufferData(gl.ARRAY_BUFFER,dust,gl.STATIC_DRAW);
+
+    countEl.textContent='20%';
+    const [cut,hair]=await Promise.all([loadImage(CUTOUT_SRC),loadImage(HAIR_SRC)]);
+    countEl.textContent='70%';
+    aspect=cut.naturalWidth/cut.naturalHeight;
+    landmarks(cut.naturalWidth,cut.naturalHeight);
+    photoTex=makeTexture(cut,true);
+    hairTex=makeTexture(hair,false);
+    resize();
+    countEl.textContent='100%';
+    startTime=performance.now();
+    setTimeout(()=>loader.classList.add('done'),600);
+    requestAnimationFrame(render);
+  }
+
+  window.addEventListener('resize',resize,{passive:true});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&gl)resize()});
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();showError('Graphics context paused. Reload this page to restart Elisa.')},{passive:false});
+  window.addEventListener('pointermove',e=>{
+    targetPointerX=Math.max(-1,Math.min(1,e.clientX/innerWidth*2-1));
+  },{passive:true});
+  window.addEventListener('pointerleave',()=>{targetPointerX=0});
+  window.addEventListener('message',e=>{if(e.data&&e.data.type==='elisa-level')targetLevel=Math.max(0,Math.min(1,Number(e.data.level)||0))});
+
+  init().catch(err=>showError(err&&err.message?err.message:'Elisa could not start.'));
+})();
+</script>
+</body>
+</html>
