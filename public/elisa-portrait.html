@@ -102,7 +102,7 @@
         float pivotY=-0.216;
         // A gentle autonomous idle sway keeps Elisa visibly alive even when
         // the pointer is still; pointer movement adds a small look-at response.
-        float idleYaw=sin(uTime*0.52)*0.018 + sin(uTime*0.19)*0.009;
+        float idleYaw=sin(uTime*0.52)*0.006 + sin(uTime*0.19)*0.003;
         float angle=(uYaw+idleYaw)*aHead;
         float localY=p.y-pivotY;
         float depth=aDepth+(aSeed-0.5)*0.012;
@@ -110,15 +110,12 @@
         p.x=oldX*cos(angle)+depth*sin(angle);
         p.y=pivotY+localY+sin(angle)*oldX*0.025;
         // Very subtle breathing is applied only to the head and shoulders.
-        p.y+=aHead*sin(uTime*1.15+aSeed*0.08)*0.0018;
-        p.x+=aEye*uGaze*0.007;
+        p.y+=aHead*sin(uTime*1.15+aSeed*0.08)*0.0010;
         // Eye particles close into a narrow curved eyelid line, then reopen.
-        float eyeOpen=1.0-0.92*aEye*uBlink;
-        p.y=0.274+(p.y-0.274)*eyeOpen;
-        p.y+=aDust*mod(uTime*0.026+aSeed,1.0)*0.15;
+        
         vec2 clip=vec2(p.x*(uResolution.y/uResolution.x)*1.42,p.y);
         gl_Position=vec4(clip,0.0,1.0);
-        gl_PointSize=max(1.0,aSize*uPixelRatio*(1.0+0.025*sin(uTime*1.1+aSeed*17.0)));
+        gl_PointSize=max(1.0,aSize*uPixelRatio);
         vAlpha=aAlpha;vSeed=aSeed;vScreen=clip;vDust=aDust;
       }`;
     const fs=`
@@ -140,10 +137,10 @@
         float cursorLight=1.0+uPointerPower*0.30*(1.0-smoothstep(0.0,0.46,distance(vScreen,uPointer)));
         float sageGlint=0.94+0.06*pow(max(0.0,sin(uTime*0.42+vSeed*5.0)),18.0);
         float sweepGate=smoothstep(2.0,2.2,uTime)*(1.0-smoothstep(3.05,3.25,uTime));
-        float sweep=1.0+0.72*exp(-pow((vScreen.x+vScreen.y*0.72-(-0.95+uTime*1.35))/.055,2.0))*sweepGate;
+        float sweep=1.0+0.35*exp(-pow((vScreen.x+vScreen.y*0.72-(-0.95+uTime*1.35))/.055,2.0))*sweepGate;
         vec3 ivory=vec3(1.0,0.985,0.94);
         float alpha=(core+halo)*vAlpha*twinkle*cursorLight*sageGlint*sweep*0.98;
-        if(vDust>0.5)alpha*=0.24;
+        if(vDust>0.5)alpha*=0.0;
         gl_FragColor=vec4(ivory,alpha);
       }`;
     const p=gl.createProgram();if(!p)throw new Error('WebGL could not create a shader program.');
@@ -200,7 +197,7 @@
         const nx=px/w;if(!insidePortrait(nx,ny))continue;
         const k=(py*w+px)*4;
         const rawLum=(.2126*pixels[k]+.7152*pixels[k+1]+.0722*pixels[k+2])/255;
-        const lum=Math.max(0,Math.min(1,(rawLum-.005)*2.2));
+        const lift=Math.pow(rawLum,.6);const lum=Math.max(0,Math.min(1,(lift-.2)*1.55));
         const kl=k-4,kr=k+4,ku=k-w*4,kd=k+w*4;
         const ll=(.2126*pixels[kl]+.7152*pixels[kl+1]+.0722*pixels[kl+2])/255;
         const lr=(.2126*pixels[kr]+.7152*pixels[kr+1]+.0722*pixels[kr+2])/255;
@@ -211,17 +208,17 @@
         const eye=(((nx-.375)/.075)**2+((ny-.300)/.038)**2<1)||(((nx-.565)/.075)**2+((ny-.300)/.038)**2<1);
         const mouth=((nx-.49)/.105)**2+((ny-.515)/.040)**2<1;
         const hair=ny<.44&&(nx<.35||nx>.65);
-        const weight=Math.min(3.5,.06+Math.pow(lum,1.55)*1.45+edge*2.25+local*1.25+(eye?.35:0)+(mouth?.30:0)+(hair?edge*.35:0));
+        const weight=Math.min(3.0,.04+Math.pow(lum,1.1)*2.0+edge*1.8+local*.9+(mouth?.25:0)+(hair?edge*.25:0));
         totalWeight+=weight;
         candidates.push({nx,ny,lum,edge,local,weight,cumulative:totalWeight});
       }
     }
-    if(candidates.length<66000||totalWeight<=0)throw new Error('The portrait mask did not contain enough source pixels.');
+    if(candidates.length<20000||totalWeight<=0)throw new Error('The portrait mask did not contain enough source pixels.');
     return {candidates,totalWeight};
   }
   function buildParticles(image){
     const pool=sampleCandidates(image),points=[];
-    const targetCount=DOT_COUNT-260;
+    const targetCount=DOT_COUNT;
     // Systematic weighted sampling: evenly spaced cumulative-weight targets
     // avoid the noisy repeated clumps caused by random sampling with replacement.
     const interval=pool.totalWeight/targetCount;
@@ -234,31 +231,24 @@
       if(candidateIndex<=lastIndex)candidateIndex=lastIndex+1;
       if(candidateIndex>=pool.candidates.length)candidateIndex=pool.candidates.length-1;
       const c=pool.candidates[candidateIndex];lastIndex=candidateIndex;
-      const nx=c.nx+(Math.random()-.5)*.00016,ny=c.ny+(Math.random()-.5)*.00016;
+      const nx=c.nx+(Math.random()-.5)*.0026,ny=c.ny+(Math.random()-.5)*.0016;
       const x=(nx-.5)*1.08,y=.78-ny*1.55;
       const head=ny<.665?1:0;
-      const eye=(((nx-.375)/.075)**2+((ny-.300)/.038)**2<1)||(((nx-.565)/.075)**2+((ny-.300)/.038)**2<1)?1:0;
-      const face=nx>.24&&nx<.76&&ny>.16&&ny<.62;
-      const hair=ny<.44&&(nx<.35||nx>.65);
       const detail=Math.min(1,c.edge*.70+c.local*.50);
-      // Style B: brighter, denser ivory dots. Dark hair and clothing remain
-      // visible as fine white points without flattening facial contrast.
-      let alpha=.22+Math.pow(c.lum,.88)*.50+detail*.30;
-      if(face)alpha+=.075;
-      if(hair)alpha=.19+Math.pow(c.lum,.92)*.48+detail*.32;
-      if(ny>.64)alpha=.23+Math.pow(c.lum,.92)*.48+detail*.30;
-      alpha=Math.max(.16,Math.min(1.0,alpha));
-      const size=1.88+detail*.72+Math.random()*.34;
-      const depth=(c.lum-.38)*.105+(detail-.2)*.035;
-      points.push({x,y,size,alpha,head,seed:Math.random(),dust:0,eye,depth});
+      // Clean white dots: bright, dense, and steady (no per-dot flicker).
+      let alpha=.82+c.lum*.18;
+      alpha=Math.max(.35,Math.min(1.0,alpha+detail*.12));
+      const size=2.05+detail*.55+Math.random()*.12;
+      const depth=(c.lum-.38)*.06;
+      points.push({x,y,size,alpha,head,seed:Math.random(),dust:0,eye:0,depth});
       if(i%5500===0)countEl.textContent=Math.min(94,Math.round(40+i/targetCount*54))+'%';
     }
     // Sparse atmospheric dust lives outside the portrait silhouette only.
-    for(let i=0;i<260;i++)points.push({x:(Math.random()-.5)*1.85,y:(Math.random()-.5)*1.85,size:.48+Math.random()*.34,alpha:.12,head:0,seed:Math.random(),dust:1,eye:0,depth:0});
+    for(let i=0;i<0;i++)points.push({x:(Math.random()-.5)*1.85,y:(Math.random()-.5)*1.85,size:.48+Math.random()*.34,alpha:.12,head:0,seed:Math.random(),dust:1,eye:0,depth:0});
     particleCount=points.length;
     const pos=new Float32Array(particleCount*2),sizes=new Float32Array(particleCount),heads=new Float32Array(particleCount),seeds=new Float32Array(particleCount),alphas=new Float32Array(particleCount),dust=new Float32Array(particleCount),eyes=new Float32Array(particleCount),depths=new Float32Array(particleCount);
     for(let i=0;i<particleCount;i++){const p=points[i];pos[i*2]=p.x;pos[i*2+1]=p.y;sizes[i]=p.size;heads[i]=p.head;seeds[i]=p.seed;alphas[i]=p.alpha;dust[i]=p.dust;eyes[i]=p.eye||0;depths[i]=p.depth||0}
-    bindAttribute('aPosition',pos,2);bindAttribute('aSize',sizes,1);bindAttribute('aHead',heads,1);bindAttribute('aSeed',seeds,1);bindAttribute('aAlpha',alphas,1);bindAttribute('aDust',dust,1);bindAttribute('aEye',eyes,1);bindAttribute('aDepth',depths,1);
+    bindAttribute('aPosition',pos,2);bindAttribute('aSize',sizes,1);bindAttribute('aHead',heads,1);bindAttribute('aSeed',seeds,1);bindAttribute('aAlpha',alphas,1);bindAttribute('aDust',dust,1);bindAttribute('aDepth',depths,1);
   }
   function loadReference(){
     return new Promise((resolve,reject)=>{
@@ -285,10 +275,6 @@
     if(uniforms.uPointer)gl.uniform2f(uniforms.uPointer,pointer.x,pointer.y);
     if(uniforms.uPointerPower)gl.uniform1f(uniforms.uPointerPower,power);
     if(uniforms.uGaze)gl.uniform1f(uniforms.uGaze,pointer.x*.42);
-    // Natural blink: a quick close, short hold, and smooth reopen every 4.8 seconds.
-    const phase=t%4.8;
-    const blink=Math.max(Math.exp(-Math.pow((phase-2.15)/.075,2)),.78*Math.exp(-Math.pow((phase-2.28)/.045,2)));
-    if(uniforms.uBlink)gl.uniform1f(uniforms.uBlink,blink);
     gl.drawArrays(gl.POINTS,0,particleCount);
     requestAnimationFrame(render);
   }
@@ -310,7 +296,7 @@
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();showError('Graphics context paused. Reload this page to restart Elisa’s live particles.')},{passive:false});
   window.addEventListener('pointermove',e=>{
     const nx=e.clientX/innerWidth*2-1,ny=1-e.clientY/innerHeight*2;
-    pointer.x=nx;pointer.y=ny;targetYaw=Math.max(-.15,Math.min(.15,nx*.15));targetPower=1;
+    pointer.x=nx;pointer.y=ny;targetYaw=Math.max(-.035,Math.min(.035,nx*.035));targetPower=1;
   },{passive:true});
   window.addEventListener('pointerleave',()=>{targetYaw=0;targetPower=0});
   window.addEventListener('message',e=>{if(e.data&&e.data.type==='elisa-level')targetPower=Math.max(0,Math.min(1,Number(e.data.level)||0))});
