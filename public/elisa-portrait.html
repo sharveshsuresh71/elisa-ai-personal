@@ -12,7 +12,7 @@
     *{box-sizing:border-box}
     html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--bg)!important}
     body{color:var(--ivory);font-family:Georgia,"Times New Roman",serif}
-    #stage{position:fixed;inset:0;width:100%;height:100%;display:block;background:#080b08}
+    #stage{position:fixed;inset:0;width:100vw;height:100vh;display:block;background:#080b08;min-width:100%;min-height:100%}
     .grain{position:fixed;inset:-40%;pointer-events:none;opacity:.025;mix-blend-mode:screen;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 1.2s steps(4) infinite}
     @keyframes grain{0%{transform:translate(0,0)}50%{transform:translate(1%,-1%)}100%{transform:translate(0,0)}}
     .brand{position:fixed;top:20px;left:28px;z-index:3;color:#a9c79a;font:10px Arial,sans-serif;letter-spacing:.38em;pointer-events:none;text-shadow:0 0 12px #a9c79a55}
@@ -96,7 +96,10 @@
         vec2 ring=vec2(cos(launchAngle)*0.15,sin(launchAngle)*0.20);
         vec2 arc=vec2(cos(launchAngle+1.05),sin(launchAngle+1.05))*0.22;
         vec2 p=mix(ring+arc*(1.0-assemble),aPosition,assemble);
-        float pivotY=-0.18;
+        // Enlarge the source-photo bust to use more of the full-screen view.
+        // Uniform scaling preserves the original face proportions.
+        p *= 1.20;
+        float pivotY=-0.216;
         // A gentle autonomous idle sway keeps Elisa visibly alive even when
         // the pointer is still; pointer movement adds a small look-at response.
         float idleYaw=sin(uTime*0.52)*0.018 + sin(uTime*0.19)*0.009;
@@ -131,15 +134,15 @@
         vec2 q=gl_PointCoord-0.5;
         float d=length(q);
         if(d>0.5)discard;
-        float core=1.0-smoothstep(0.10,0.32,d);
-        float halo=(1.0-smoothstep(0.25,0.5,d))*0.035;
+        float core=1.0-smoothstep(0.16,0.39,d);
+        float halo=(1.0-smoothstep(0.24,0.5,d))*0.055;
         float twinkle=0.88+0.12*sin(uTime*1.25+vSeed*23.0);
         float cursorLight=1.0+uPointerPower*0.30*(1.0-smoothstep(0.0,0.46,distance(vScreen,uPointer)));
         float sageGlint=0.94+0.06*pow(max(0.0,sin(uTime*0.42+vSeed*5.0)),18.0);
         float sweepGate=smoothstep(2.0,2.2,uTime)*(1.0-smoothstep(3.05,3.25,uTime));
         float sweep=1.0+0.72*exp(-pow((vScreen.x+vScreen.y*0.72-(-0.95+uTime*1.35))/.055,2.0))*sweepGate;
         vec3 ivory=vec3(1.0,0.985,0.94);
-        float alpha=(core+halo)*vAlpha*twinkle*cursorLight*sageGlint*sweep*0.92;
+        float alpha=(core+halo)*vAlpha*twinkle*cursorLight*sageGlint*sweep*0.98;
         if(vDust>0.5)alpha*=0.24;
         gl_FragColor=vec4(ivory,alpha);
       }`;
@@ -238,12 +241,14 @@
       const face=nx>.24&&nx<.76&&ny>.16&&ny<.62;
       const hair=ny<.44&&(nx<.35||nx>.65);
       const detail=Math.min(1,c.edge*.70+c.local*.50);
-      let alpha=.045+Math.pow(c.lum,1.18)*.78+detail*.40;
-      if(face)alpha+=.025;
-      if(hair)alpha=.055+Math.pow(c.lum,1.05)*.56+detail*.40;
-      if(ny>.64)alpha=.13+Math.pow(c.lum,1.05)*.58+detail*.48;
-      alpha=Math.max(.035,Math.min(.96,alpha));
-      const size=1.42+detail*.48+Math.random()*.24;
+      // Style B: brighter, denser ivory dots. Dark hair and clothing remain
+      // visible as fine white points without flattening facial contrast.
+      let alpha=.22+Math.pow(c.lum,.88)*.50+detail*.30;
+      if(face)alpha+=.075;
+      if(hair)alpha=.19+Math.pow(c.lum,.92)*.48+detail*.32;
+      if(ny>.64)alpha=.23+Math.pow(c.lum,.92)*.48+detail*.30;
+      alpha=Math.max(.16,Math.min(1.0,alpha));
+      const size=1.88+detail*.72+Math.random()*.34;
       const depth=(c.lum-.38)*.105+(detail-.2)*.035;
       points.push({x,y,size,alpha,head,seed:Math.random(),dust:0,eye,depth});
       if(i%5500===0)countEl.textContent=Math.min(94,Math.round(40+i/targetCount*54))+'%';
@@ -257,7 +262,7 @@
   }
   function loadReference(){
     return new Promise((resolve,reject)=>{
-      const xhr=new XMLHttpRequest();xhr.open('GET','/elisa-reference.jpg?v=14',true);xhr.responseType='blob';
+      const xhr=new XMLHttpRequest();xhr.open('GET','/elisa-reference.jpg?v=15',true);xhr.responseType='blob';
       xhr.onprogress=e=>{if(e.lengthComputable)countEl.textContent=Math.min(35,Math.round(e.loaded/e.total*35))+'%'};
       xhr.onerror=()=>reject(new Error('Could not download /elisa-reference.jpg. Confirm the file exists in the public folder.'));
       xhr.onload=()=>{
