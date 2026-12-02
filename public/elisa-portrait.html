@@ -53,6 +53,7 @@
   const BG=[8/255,11/255,8/255,1];
   let gl=null,program=null,uniforms=null,particleCount=0,startTime=performance.now();
   let yaw=0,targetYaw=0,power=0,targetPower=0,buffers=[];
+  let nextBlink=2.5,blinkStart=-1;
   const pointer={x:0,y:0};
 
   function updateClock(){
@@ -95,14 +96,26 @@
         float launchAngle=aSeed*6.2831853;
         vec2 ring=vec2(cos(launchAngle)*0.15,sin(launchAngle)*0.20);
         vec2 arc=vec2(cos(launchAngle+1.05),sin(launchAngle+1.05))*0.22;
+        if(aDust>0.5){
+          float dy=mod(aPosition.y+uTime*(0.018+aSeed*0.03)+1.0,2.0)-1.0;
+          float dx=aPosition.x+0.025*sin(uTime*0.35+aSeed*6.2831);
+          gl_Position=vec4(dx,dy,0.0,1.0);
+          gl_PointSize=max(1.0,aSize*uPixelRatio*0.9);
+          vAlpha=aAlpha;vSeed=aSeed;vScreen=vec2(dx,dy);vDust=1.0;
+          return;
+        }
+        vDust=0.0;
         vec2 p=mix(ring+arc*(1.0-assemble),aPosition,assemble);
+        // Eyelids: eye dots fold toward their eye's centre line when blinking.
+        float eyeW=step(0.0001,aEye)*uBlink;
+        p.y=mix(p.y,aEye,eyeW*0.94);
         // Enlarge the source-photo bust to use more of the full-screen view.
         // Uniform scaling preserves the original face proportions.
         p *= 1.20;
         float pivotY=-0.216;
         // A gentle autonomous idle sway keeps Elisa visibly alive even when
         // the pointer is still; pointer movement adds a small look-at response.
-        float idleYaw=sin(uTime*0.52)*0.006 + sin(uTime*0.19)*0.003;
+        float idleYaw=sin(uTime*0.52)*0.045 + sin(uTime*0.19)*0.02;
         float angle=(uYaw+idleYaw)*aHead;
         float localY=p.y-pivotY;
         float depth=aDepth+(aSeed-0.5)*0.012;
@@ -138,9 +151,9 @@
         float sageGlint=0.94+0.06*pow(max(0.0,sin(uTime*0.42+vSeed*5.0)),18.0);
         float sweepGate=smoothstep(2.0,2.2,uTime)*(1.0-smoothstep(3.05,3.25,uTime));
         float sweep=1.0+0.35*exp(-pow((vScreen.x+vScreen.y*0.72-(-0.95+uTime*1.35))/.055,2.0))*sweepGate;
-        vec3 ivory=vec3(1.0,0.985,0.94);
+        vec3 ivory=vec3(0.98,0.98,0.97);
         float alpha=(core+halo)*vAlpha*twinkle*cursorLight*sageGlint*sweep*0.98;
-        if(vDust>0.5)alpha*=0.0;
+        if(vDust>0.5)alpha=(1.0-smoothstep(0.1,0.5,d))*0.30*vAlpha*(0.7+0.3*sin(uTime*1.7+vSeed*31.0));
         gl_FragColor=vec4(ivory,alpha);
       }`;
     const p=gl.createProgram();if(!p)throw new Error('WebGL could not create a shader program.');
@@ -197,7 +210,8 @@
       for(let x=3;x<w-3;x+=2){
         const i=y*w+x,lum=L[i];
         const edge=Math.min(1,(Math.abs(L[i+1]-L[i-1])+Math.abs(L[i+w]-L[i-w]))*2.5);
-        if(lum>0.9&&edge<0.08)continue;
+        const fx0=(x/w-.55)/.22,fy0=(y/h-.38)/.25;
+        if(lum>0.9&&edge<0.08&&fx0*fx0+fy0*fy0>=1)continue;
         // Brightness drives density (skin and fabric go solid white); edges
         // keep the hair, eyes, brows and lips readable against the dark side.
         const fx=(x/w-.55)/.22,fy=(y/h-.38)/.25;const inFace=fx*fx+fy*fy<1;
@@ -234,22 +248,25 @@
       const c=picked[i];
       const nx=c.nx+(Math.random()-.5)*.0026,ny=c.ny+(Math.random()-.5)*.0016;
       const x=(nx-.5)*1.08,y=.78-ny*1.55;
-      const head=ny<.665?1:0;
+      const hs=Math.min(1,Math.max(0,(ny-.60)/.10));const head=1-hs*hs*(3-2*hs);
+      const fdx=(nx-.55)/.2,fdy=(ny-.4)/.27;const dome=Math.sqrt(Math.max(0,1-fdx*fdx-fdy*fdy));
       const detail=Math.min(1,c.edge*.70+c.local*.50);
       // Clean white dots: bright, dense, and steady (no per-dot flicker).
       let alpha=.72+c.lum*.28;
       alpha=Math.max(.35,Math.min(1.0,alpha+detail*.12));
-      const size=1.7+detail*.35+Math.random()*.1;
-      const depth=(c.lum-.38)*.06;
-      points.push({x,y,size,alpha,head,seed:Math.random(),dust:0,eye:0,depth});
+      const size=2.5+detail*.45+Math.random()*.15;
+      const depth=dome*.35-.12;
+      const inL=((nx-.458)/.05)**2+((ny-.324)/.03)**2<1, inR=((nx-.608)/.045)**2+((ny-.288)/.026)**2<1;
+      const eye=inL?(.78-.324*1.55):inR?(.78-.288*1.55):0;
+      points.push({x,y,size,alpha,head,seed:Math.random(),dust:0,eye,depth});
       if(i%5500===0)countEl.textContent=Math.min(94,Math.round(40+i/picked.length*54))+'%';
     }
     // Sparse atmospheric dust lives outside the portrait silhouette only.
-    for(let i=0;i<0;i++)points.push({x:(Math.random()-.5)*1.85,y:(Math.random()-.5)*1.85,size:.48+Math.random()*.34,alpha:.12,head:0,seed:Math.random(),dust:1,eye:0,depth:0});
+    for(let i=0;i<260;i++)points.push({x:(Math.random()-.5)*1.9,y:(Math.random()-.5)*1.9,size:1.6+Math.random()*1.6,alpha:.5+Math.random()*.5,head:0,seed:Math.random(),dust:1,eye:0,depth:0});
     particleCount=points.length;
     const pos=new Float32Array(particleCount*2),sizes=new Float32Array(particleCount),heads=new Float32Array(particleCount),seeds=new Float32Array(particleCount),alphas=new Float32Array(particleCount),dust=new Float32Array(particleCount),eyes=new Float32Array(particleCount),depths=new Float32Array(particleCount);
     for(let i=0;i<particleCount;i++){const p=points[i];pos[i*2]=p.x;pos[i*2+1]=p.y;sizes[i]=p.size;heads[i]=p.head;seeds[i]=p.seed;alphas[i]=p.alpha;dust[i]=p.dust;eyes[i]=p.eye||0;depths[i]=p.depth||0}
-    bindAttribute('aPosition',pos,2);bindAttribute('aSize',sizes,1);bindAttribute('aHead',heads,1);bindAttribute('aSeed',seeds,1);bindAttribute('aAlpha',alphas,1);bindAttribute('aDust',dust,1);bindAttribute('aDepth',depths,1);
+    bindAttribute('aPosition',pos,2);bindAttribute('aSize',sizes,1);bindAttribute('aHead',heads,1);bindAttribute('aSeed',seeds,1);bindAttribute('aAlpha',alphas,1);bindAttribute('aDust',dust,1);bindAttribute('aDepth',depths,1);bindAttribute('aEye',eyes,1);
   }
   function loadReference(){
     return new Promise((resolve,reject)=>{
@@ -269,6 +286,9 @@
   function render(now){
     if(!gl||!program)return;
     const t=(now-startTime)/1000;yaw+=(targetYaw-yaw)*.035;power+=(targetPower-power)*.04;
+    let blink=0;
+    if(blinkStart<0&&t>nextBlink)blinkStart=t;
+    if(blinkStart>=0){const k=(t-blinkStart)/0.24;if(k>=1){blinkStart=-1;nextBlink=t+3+Math.random()*3}else blink=Math.sin(Math.PI*k)}
     gl.clearColor(BG[0],BG[1],BG[2],BG[3]);gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(program);
     if(uniforms.uYaw)gl.uniform1f(uniforms.uYaw,yaw);
@@ -276,6 +296,7 @@
     if(uniforms.uPointer)gl.uniform2f(uniforms.uPointer,pointer.x,pointer.y);
     if(uniforms.uPointerPower)gl.uniform1f(uniforms.uPointerPower,power);
     if(uniforms.uGaze)gl.uniform1f(uniforms.uGaze,pointer.x*.42);
+    if(uniforms.uBlink)gl.uniform1f(uniforms.uBlink,blink);
     gl.drawArrays(gl.POINTS,0,particleCount);
     requestAnimationFrame(render);
   }
@@ -297,7 +318,7 @@
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();showError('Graphics context paused. Reload this page to restart Elisa’s live particles.')},{passive:false});
   window.addEventListener('pointermove',e=>{
     const nx=e.clientX/innerWidth*2-1,ny=1-e.clientY/innerHeight*2;
-    pointer.x=nx;pointer.y=ny;targetYaw=Math.max(-.035,Math.min(.035,nx*.035));targetPower=1;
+    pointer.x=nx;pointer.y=ny;targetYaw=Math.max(-.07,Math.min(.07,nx*.07));targetPower=1;
   },{passive:true});
   window.addEventListener('pointerleave',()=>{targetYaw=0;targetPower=0});
   window.addEventListener('message',e=>{if(e.data&&e.data.type==='elisa-level')targetPower=Math.max(0,Math.min(1,Number(e.data.level)||0))});
