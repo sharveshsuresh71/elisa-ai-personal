@@ -56,7 +56,15 @@ export default function JarvisOrb() {
   const [portrait, setPortrait] = useState(true);
   const [orbNow, setOrbNow] = useState<Date | null>(null);
   const [commandMessage, setCommandMessage] = useState("SAY: ELISA, ROLL FAST · OPEN YOUTUBE AND PLAY…");
-  const [musicPlayer, setMusicPlayer] = useState<{ query: string; status: string } | null>(null);
+  const [musicPlayer, setMusicPlayer] = useState<{ query: string; status: string; src?: string } | null>(null);
+  const musicIframeRef = useRef<HTMLIFrameElement | null>(null);
+  // Sends a YouTube IFrame API command to the in-page embedded player.
+  const sendMusicCommand = useCallback((func: "playVideo" | "pauseVideo" | "nextVideo") => {
+    musicIframeRef.current?.contentWindow?.postMessage(
+      JSON.stringify({ event: "command", func, args: [] }),
+      "https://www.youtube.com",
+    );
+  }, []);
 
   useEffect(() => {
     const tick = () => setOrbNow(new Date());
@@ -171,7 +179,7 @@ export default function JarvisOrb() {
       const action = pauseMusic ? "pause" : resumeMusic ? "resume" : "next";
       setMusicPlayer((current) => current ? { ...current, status: action === "pause" ? "PAUSED" : action === "resume" ? "RESUMING" : "SKIPPING" } : current);
       setCommandMessage(action === "pause" ? "MUSIC PAUSED" : action === "resume" ? "MUSIC RESUMED" : "NEXT TRACK");
-      if (window.elisaDesktop?.isDesktop) void window.elisaDesktop.controlYouTubeMini(action);
+      sendMusicCommand(action === "pause" ? "pauseVideo" : action === "resume" ? "playVideo" : "nextVideo");
       return;
     }
     const youtubeMatch = command.match(/\b(?:open|launch)\s+youtube\s*(?:and\s*)?(?:play|search\s+for)?\s*(.*)$/i)
@@ -181,17 +189,17 @@ export default function JarvisOrb() {
     if (youtubeMatch) {
       let query=(youtubeMatch[1]||"").trim();
       query=query.replace(/^(some|the song|song)\s+/i, "").replace(/\s+(please|now)$/i, "").trim();
-      setMusicPlayer({ query: query || "YouTube", status: "OPENING PLAYER" });
-      setCommandMessage(query?`ELISA MUSIC PLAYER · ${query.toUpperCase()}`:"ELISA MUSIC PLAYER · YOUTUBE");
-      if (window.elisaDesktop?.isDesktop) {
-        void window.elisaDesktop.openYouTubeMini(query).then(result => {
-          setMusicPlayer(current => current ? { ...current, status: result.ok ? "CHOOSE A VIDEO TO PLAY" : "PLAYER ERROR" } : current);
-        });
-      } else {
-        const url=query?`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`:"https://www.youtube.com/";
-        window.open(url,"_blank","noopener,noreferrer");
-        setMusicPlayer(current => current ? { ...current, status: "YOUTUBE OPENED IN NEW TAB" } : current);
+      const trimmed = query.trim();
+      if (!trimmed) {
+        setMusicPlayer({ query: "YouTube", status: "SAY THE SONG NAME TO PLAY" });
+        setCommandMessage("ELISA MUSIC PLAYER · SAY A SONG NAME");
+        return;
       }
+      // Embedded YouTube search playlist: starts the first result automatically in-app.
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const src = `https://www.youtube.com/embed?listType=search&list=${encodeURIComponent(trimmed)}&autoplay=1&enablejsapi=1&playsinline=1&origin=${encodeURIComponent(origin)}`;
+      setMusicPlayer({ query: trimmed, status: "NOW PLAYING", src });
+      setCommandMessage(`ELISA MUSIC PLAYER · ${trimmed.toUpperCase()}`);
       return;
     }
     if (siteMatch) {
@@ -330,17 +338,28 @@ export default function JarvisOrb() {
           <div className="mini-player-topline"><span className="mini-player-live-dot" /> ELISA · MUSIC PLAYER
             <button type="button" className="mini-player-close" aria-label="Close music player" onClick={() => {
               setMusicPlayer(null);
-              if (window.elisaDesktop?.isDesktop) void window.elisaDesktop.controlYouTubeMini("close");
             }}>×</button>
           </div>
           <div className="mini-player-track">{musicPlayer.query}</div>
           <div className="mini-player-status">{musicPlayer.status}</div>
+          {musicPlayer.src && (
+            <iframe
+              key={musicPlayer.src}
+              ref={musicIframeRef}
+              src={musicPlayer.src}
+              title={`YouTube player: ${musicPlayer.query}`}
+              style={{ width: "100%", height: 170, border: 0, borderRadius: 10, marginTop: 8, background: "#000" }}
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allowFullScreen
+            />
+          )}
           <div className="mini-player-actions">
-            <button type="button" onClick={() => { setMusicPlayer(current => current ? {...current,status:"PAUSED"}:current); if(window.elisaDesktop?.isDesktop) void window.elisaDesktop.controlYouTubeMini("pause"); }}>Ⅱ Pause</button>
-            <button type="button" onClick={() => { setMusicPlayer(current => current ? {...current,status:"PLAYING"}:current); if(window.elisaDesktop?.isDesktop) void window.elisaDesktop.controlYouTubeMini("resume"); }}>▶ Resume</button>
-            <button type="button" onClick={() => { setMusicPlayer(current => current ? {...current,status:"SKIPPING"}:current); if(window.elisaDesktop?.isDesktop) void window.elisaDesktop.controlYouTubeMini("next"); }}>» Next</button>
+            <button type="button" onClick={() => { setMusicPlayer(current => current ? {...current,status:"PAUSED"}:current); sendMusicCommand("pauseVideo"); }}>Ⅱ Pause</button>
+            <button type="button" onClick={() => { setMusicPlayer(current => current ? {...current,status:"PLAYING"}:current); sendMusicCommand("playVideo"); }}>▶ Resume</button>
+            <button type="button" onClick={() => { setMusicPlayer(current => current ? {...current,status:"SKIPPING"}:current); sendMusicCommand("nextVideo"); }}>» Next</button>
           </div>
-          <div className="mini-player-note">Choose a video in the compact YouTube window. Elisa stays active.</div>
+          <div className="mini-player-note">Playback runs inside Elisa. Use the voice commands or these buttons to control it.</div>
         </section>
       )}
 
