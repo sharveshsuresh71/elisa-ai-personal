@@ -79,6 +79,7 @@
       attribute float aAlpha;
       attribute float aDust;
       attribute float aEye;
+      attribute float aDepth;
       uniform vec2 uResolution;
       uniform float uYaw;
       uniform float uTime;
@@ -98,7 +99,7 @@
         float pivotY=-0.18;
         float angle=uYaw*aHead;
         float localY=p.y-pivotY;
-        float depth=(aSeed-0.5)*0.055;
+        float depth=aDepth+(aSeed-0.5)*0.012;
         float oldX=p.x;
         p.x=oldX*cos(angle)+depth*sin(angle);
         p.y=pivotY+localY+sin(angle)*oldX*0.025;
@@ -125,15 +126,15 @@
         vec2 q=gl_PointCoord-0.5;
         float d=length(q);
         if(d>0.5)discard;
-        float core=1.0-smoothstep(0.035,0.40,d);
-        float halo=(1.0-smoothstep(0.16,0.5,d))*0.10;
+        float core=1.0-smoothstep(0.08,0.34,d);
+        float halo=(1.0-smoothstep(0.22,0.5,d))*0.055;
         float twinkle=0.88+0.12*sin(uTime*1.25+vSeed*23.0);
         float cursorLight=1.0+uPointerPower*0.30*(1.0-smoothstep(0.0,0.46,distance(vScreen,uPointer)));
         float sageGlint=0.94+0.06*pow(max(0.0,sin(uTime*0.42+vSeed*5.0)),18.0);
         float sweepGate=smoothstep(2.0,2.2,uTime)*(1.0-smoothstep(3.05,3.25,uTime));
         float sweep=1.0+0.72*exp(-pow((vScreen.x+vScreen.y*0.72-(-0.95+uTime*1.35))/.055,2.0))*sweepGate;
         vec3 ivory=vec3(1.0,0.985,0.94);
-        float alpha=(core+halo)*vAlpha*twinkle*cursorLight*sageGlint*sweep*0.88;
+        float alpha=(core+halo)*vAlpha*twinkle*cursorLight*sageGlint*sweep*0.78;
         if(vDust>0.5)alpha*=0.24;
         gl_FragColor=vec4(ivory,alpha);
       }`;
@@ -157,27 +158,25 @@
     }
     return inside;
   }
-  // Hand-shaped silhouette mask fitted to the uploaded vertical portrait.
-  // This excludes the room/background instead of forcing the photo into an oval.
-  const HEAD_MASK=[[.47,.018],[.59,.025],[.71,.065],[.81,.13],[.88,.23],[.91,.34],[.89,.45],[.83,.55],[.76,.62],[.72,.685],[.28,.685],[.23,.63],[.16,.56],[.105,.46],[.095,.34],[.13,.23],[.22,.13],[.34,.055]];
-  const BODY_MASK=[[.285,.615],[.715,.615],[.765,.665],[.86,.70],[.96,.755],[.995,.83],[.995,1],[.005,1],[.005,.83],[.045,.775],[.14,.72],[.235,.675]];
+  // Silhouette masks are fitted to the supplied 736x1308 Elisa portrait.
+  // The mask follows the hair/head and shoulders instead of sampling a generic oval.
+  const HEAD_MASK=[[.36,.025],[.48,.012],[.60,.026],[.72,.075],[.82,.15],[.89,.25],[.92,.36],[.89,.46],[.83,.54],[.78,.59],[.73,.635],[.67,.665],[.34,.665],[.28,.635],[.22,.59],[.16,.53],[.10,.44],[.085,.33],[.12,.22],[.20,.12],[.29,.055]];
+  const BODY_MASK=[[.29,.565],[.71,.565],[.76,.615],[.84,.65],[.94,.70],[.99,.77],[.995,.99],[.005,.99],[.01,.79],[.055,.735],[.15,.685],[.24,.635]];
   function insidePortrait(nx,ny){
     return pointInPolygon(nx,ny,HEAD_MASK)||pointInPolygon(nx,ny,BODY_MASK);
   }
   function addDecorations(points){
-    const add=(nx,ny,size=.72,alpha=.28,head=1,eye=0)=>points.push({x:(nx-.5)*1.08,y:.78-ny*1.55,size,alpha,head,seed:Math.random(),dust:0,eye});
-    // Fine dotted visor follows the uploaded eye line without hiding the eyes.
-    for(let i=0;i<88;i++){
-      const t=i/87,nx=.285+t*.43,ny=.322-.009*Math.sin(t*Math.PI);
-      add(nx,ny,.64,.20,1,0);
+    const add=(nx,ny,size=.78,alpha=.42,head=1,eye=0,depth=0)=>points.push({x:(nx-.5)*1.08,y:.78-ny*1.55,size,alpha,head,seed:Math.random(),dust:0,eye,depth});
+    // A delicate dotted visor follows the actual eye line without obscuring the eyes.
+    for(let i=0;i<110;i++){
+      const t=i/109,nx=.275+t*.45,ny=.307-.008*Math.sin(t*Math.PI);
+      add(nx,ny,.72,.28,1,0,.01);
     }
-    // Small, restrained botanical sprig at the upper-right hairline.
-    for(let i=0;i<48;i++){
-      const t=i/47;
-      add(.70+t*.045,.115-t*.060,.72,.34,1,0);
-      if(i%6===0){
-        add(.72+t*.04,.13-t*.06,.82,.42,1,0);
-      }
+    // Small botanical sprig at the upper-right hairline.
+    for(let i=0;i<54;i++){
+      const t=i/53;
+      add(.70+t*.055,.105-t*.065,.78,.48,1,0,.025);
+      if(i%5===0)add(.72+t*.05,.125-t*.065,.88,.54,1,0,.025);
     }
   }
   function bindAttribute(name,data,size){
@@ -196,31 +195,32 @@
     ctx.drawImage(image,0,0,w,h);
     const pixels=ctx.getImageData(0,0,w,h).data,candidates=[],step=2;
     let totalWeight=0;
-    for(let py=1;py<h-1;py+=step){
+    for(let py=2;py<h-2;py+=step){
       const ny=py/h;
-      for(let px=1;px<w-1;px+=step){
+      for(let px=2;px<w-2;px+=step){
         const nx=px/w;if(!insidePortrait(nx,ny))continue;
         const k=(py*w+px)*4;
-        const lum=(.2126*pixels[k]+.7152*pixels[k+1]+.0722*pixels[k+2])/255;
+        const rawLum=(.2126*pixels[k]+.7152*pixels[k+1]+.0722*pixels[k+2])/255;
+        // Lift the low-light reference gently so the eyes, nose, lips and hair
+        // remain visible when represented only by white particles.
+        const lum=Math.max(0,Math.min(1,(rawLum-.035)*1.9));
         const kl=k-4,kr=k+4,ku=k-w*4,kd=k+w*4;
-        const ll=.2126*pixels[kl]+.7152*pixels[kl+1]+.0722*pixels[kl+2];
-        const lr=.2126*pixels[kr]+.7152*pixels[kr+1]+.0722*pixels[kr+2];
-        const lu=.2126*pixels[ku]+.7152*pixels[ku+1]+.0722*pixels[ku+2];
-        const ld=.2126*pixels[kd]+.7152*pixels[kd+1]+.0722*pixels[kd+2];
-        const edge=Math.min(1,(Math.abs(lr-ll)+Math.abs(ld-lu))/255);
-        // The uploaded photo is the geometry source. Preserve its real eye, nose,
-        // lip and hair edges; do not invent a generic oval face or mannequin mask.
-        const faceZone=ny>.16&&ny<.63&&nx>.22&&nx<.78;
-        const eyeZone=(((nx-.372)/.070)**2+((ny-.326)/.035)**2<1)||(((nx-.558)/.070)**2+((ny-.326)/.035)**2<1);
-        const mouthZone=((nx-.485)/.105)**2+((ny-.535)/.035)**2<1;
-        const hairZone=ny<.38&&(nx<.32||nx>.68);
-        const featureBoost=(faceZone ? .45 : 0)+(eyeZone ? 1.45 : 0)+(mouthZone ? 1.20 : 0)+(hairZone ? .28 : 0);
-        const weight=.42+lum*.62+edge*4.8+featureBoost;
+        const ll=(.2126*pixels[kl]+.7152*pixels[kl+1]+.0722*pixels[kl+2])/255;
+        const lr=(.2126*pixels[kr]+.7152*pixels[kr+1]+.0722*pixels[kr+2])/255;
+        const lu=(.2126*pixels[ku]+.7152*pixels[ku+1]+.0722*pixels[ku+2])/255;
+        const ld=(.2126*pixels[kd]+.7152*pixels[kd+1]+.0722*pixels[kd+2])/255;
+        const edge=Math.min(1,(Math.abs(lr-ll)+Math.abs(ld-lu))*1.55);
+        const local=Math.min(1,Math.abs(rawLum-(ll+lr+lu+ld)*.25)*3.2);
+        const face=nx>.24&&nx<.76&&ny>.16&&ny<.62;
+        const eye=((((nx-.375)/.075)**2+((ny-.300)/.038)**2<1)||(((nx-.565)/.075)**2+((ny-.300)/.038)**2<1));
+        const mouth=((nx-.49)/.105)**2+((ny-.515)/.040)**2<1;
+        const hair=ny<.43&&(nx<.34||nx>.66);
+        const weight=.025+Math.pow(lum,1.35)*.52+edge*2.8+local*1.8+(face ? 0.07 : 0)+(eye ? 0.26 : 0)+(mouth ? 0.20 : 0)+(hair ? edge*1.0 : 0);
         totalWeight+=weight;
-        candidates.push({nx,ny,lum,edge,weight,cumulative:totalWeight});
+        candidates.push({nx,ny,lum,edge,local,weight,cumulative:totalWeight});
       }
     }
-    if(candidates.length<2500||totalWeight<=0)throw new Error('Too few portrait pixels found. Check public/elisa-reference.jpg.');
+    if(candidates.length<2500||totalWeight<=0)throw new Error('Not enough portrait detail points found in public/elisa-reference.jpg.');
     return {candidates,totalWeight};
   }
   function pickCandidate(pool){
@@ -230,27 +230,35 @@
   }
   function buildParticles(image){
     const pool=sampleCandidates(image),points=[];
-    for(let i=0;i<DOT_COUNT-404;i++){
-      const c=pickCandidate(pool),nx=c.nx+(Math.random()-.5)*.0018,ny=c.ny+(Math.random()-.5)*.0018;
+    for(let i=0;i<DOT_COUNT-424;i++){
+      const c=pickCandidate(pool);
+      const nx=c.nx+(Math.random()-.5)*.00055,ny=c.ny+(Math.random()-.5)*.00055;
       const x=(nx-.5)*1.08,y=.78-ny*1.55;
-      const head=ny<.655?1:0;
-      const eye=(((nx-.372)/.070)**2+((ny-.326)/.035)**2<1)||(((nx-.558)/.070)**2+((ny-.326)/.035)**2<1)?1:0;
-      const size=0.90+c.lum*.34+c.edge*.38+Math.random()*.22;
-      const alpha=0.40+c.lum*.25+c.edge*.30;
-      points.push({x,y,size,alpha,head,seed:Math.random(),dust:0,eye});
-      if(i%5500===0)countEl.textContent=Math.min(94,Math.round(40+i/(DOT_COUNT-404)*54))+'%';
+      const head=ny<.665?1:0;
+      const eye=(((nx-.375)/.075)**2+((ny-.300)/.038)**2<1)||(((nx-.565)/.075)**2+((ny-.300)/.038)**2<1)?1:0;
+      const face=nx>.24&&nx<.76&&ny>.16&&ny<.62;
+      const hair=ny<.43&&(nx<.34||nx>.66);
+      const detail=Math.min(1,c.edge*.68+c.local*.55);
+      let alpha=.16+Math.pow(c.lum,.92)*.43+detail*.25;
+      if(face)alpha+=.045;
+      if(hair)alpha=.12+Math.pow(c.lum,.78)*.31+detail*.40;
+      if(ny>.64)alpha=.14+Math.pow(c.lum,.85)*.32+detail*.24;
+      alpha=Math.max(.12,Math.min(.76,alpha));
+      const size=.78+detail*.34+Math.random()*.16;
+      const depth=(c.lum-.38)*.12+(detail-.2)*.045;
+      points.push({x,y,size,alpha,head,seed:Math.random(),dust:0,eye,depth});
+      if(i%5500===0)countEl.textContent=Math.min(94,Math.round(40+i/(DOT_COUNT-424)*54))+'%';
     }
     addDecorations(points);
-    // Fine floating dust sits behind the portrait and never replaces its silhouette.
-    for(let i=0;i<260;i++)points.push({x:(Math.random()-.5)*1.85,y:(Math.random()-.5)*1.85,size:.55+Math.random()*.45,alpha:.16,head:0,seed:Math.random(),dust:1,eye:0});
+    for(let i=0;i<260;i++)points.push({x:(Math.random()-.5)*1.85,y:(Math.random()-.5)*1.85,size:.48+Math.random()*.34,alpha:.12,head:0,seed:Math.random(),dust:1,eye:0,depth:0});
     particleCount=points.length;
-    const pos=new Float32Array(particleCount*2),sizes=new Float32Array(particleCount),heads=new Float32Array(particleCount),seeds=new Float32Array(particleCount),alphas=new Float32Array(particleCount),dust=new Float32Array(particleCount),eyes=new Float32Array(particleCount);
-    for(let i=0;i<particleCount;i++){const p=points[i];pos[i*2]=p.x;pos[i*2+1]=p.y;sizes[i]=p.size;heads[i]=p.head;seeds[i]=p.seed;alphas[i]=p.alpha;dust[i]=p.dust;eyes[i]=p.eye||0}
-    bindAttribute('aPosition',pos,2);bindAttribute('aSize',sizes,1);bindAttribute('aHead',heads,1);bindAttribute('aSeed',seeds,1);bindAttribute('aAlpha',alphas,1);bindAttribute('aDust',dust,1);bindAttribute('aEye',eyes,1);
+    const pos=new Float32Array(particleCount*2),sizes=new Float32Array(particleCount),heads=new Float32Array(particleCount),seeds=new Float32Array(particleCount),alphas=new Float32Array(particleCount),dust=new Float32Array(particleCount),eyes=new Float32Array(particleCount),depths=new Float32Array(particleCount);
+    for(let i=0;i<particleCount;i++){const p=points[i];pos[i*2]=p.x;pos[i*2+1]=p.y;sizes[i]=p.size;heads[i]=p.head;seeds[i]=p.seed;alphas[i]=p.alpha;dust[i]=p.dust;eyes[i]=p.eye||0;depths[i]=p.depth||0}
+    bindAttribute('aPosition',pos,2);bindAttribute('aSize',sizes,1);bindAttribute('aHead',heads,1);bindAttribute('aSeed',seeds,1);bindAttribute('aAlpha',alphas,1);bindAttribute('aDust',dust,1);bindAttribute('aEye',eyes,1);bindAttribute('aDepth',depths,1);
   }
   function loadReference(){
     return new Promise((resolve,reject)=>{
-      const xhr=new XMLHttpRequest();xhr.open('GET','/elisa-reference.jpg?v=9',true);xhr.responseType='blob';
+      const xhr=new XMLHttpRequest();xhr.open('GET','/elisa-reference.jpg?v=12',true);xhr.responseType='blob';
       xhr.onprogress=e=>{if(e.lengthComputable)countEl.textContent=Math.min(35,Math.round(e.loaded/e.total*35))+'%'};
       xhr.onerror=()=>reject(new Error('Could not download /elisa-reference.jpg. Confirm the file exists in the public folder.'));
       xhr.onload=()=>{
@@ -290,7 +298,7 @@
     await new Promise(resolve=>requestAnimationFrame(resolve));
     buildParticles(image);resize();countEl.textContent='100%';startTime=performance.now();
     setTimeout(()=>loader.classList.add('done'),2350);
-    console.info('Elisa portrait ready:',particleCount,'ivory particles; face source: /elisa-reference.jpg');
+    console.info('Elisa portrait ready:',particleCount,'feature-weighted ivory particles; face source: /elisa-reference.jpg');
     requestAnimationFrame(render);
   }
   window.addEventListener('resize',resize,{passive:true});
