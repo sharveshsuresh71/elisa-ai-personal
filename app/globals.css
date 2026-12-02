@@ -234,17 +234,17 @@ body {
   }
 }
 
-/* Elisa portrait + orb split workspace: no full-screen iframe overlap. */
+/* Single-view switch: Elisa OR Orb, never a side-by-side split. */
 .portrait-frame {
   position: fixed;
-  inset: 0 auto 0 0;
-  width: 48%;
+  inset: 0;
+  width: 100%;
   height: 100%;
   border: 0;
   z-index: 5;
   display: block;
   background: #080b08;
-  transition: width .45s ease, opacity .35s ease;
+  transition: opacity .32s ease;
 }
 .portrait-frame.portrait-hidden {
   visibility: hidden;
@@ -257,27 +257,38 @@ body {
   pointer-events: auto;
 }
 .orb-root {
-  transition: left .45s ease, width .45s ease;
+  inset: 0;
+  width: 100%;
+  transition: opacity .32s ease;
 }
+/* Keep the Three.js scene mounted and rendering while Elisa is on screen;
+   switching modes does not destroy/recreate either experience. */
 .orb-root.with-portrait {
-  left: 48%;
+  left: 0;
   right: 0;
-  width: 52%;
+  width: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+.orb-root.orb-only {
+  left: 0;
+  right: 0;
+  width: 100%;
+  opacity: 1;
+  pointer-events: auto;
 }
 .overlay-vignette.with-portrait,
 .overlay-grain.with-portrait,
 .overlay-scanlines.with-portrait {
-  left: 48%;
-  width: 52%;
+  left: 0;
+  width: 100%;
 }
-.hud-title.with-portrait {
-  left: calc(48% + 24px);
-}
+.hud-title.with-portrait,
 .hud-hint.with-portrait {
-  left: calc(48% + 24px);
+  left: 24px;
 }
 .command-status {
-  max-width: min(280px, 48vw);
+  max-width: min(320px, 70vw);
   color: #a9c79a;
   font: 9px/1.45 "Courier New", monospace;
   letter-spacing: .12em;
@@ -285,30 +296,15 @@ body {
   text-shadow: 0 0 8px rgba(169,199,154,.45);
 }
 @media (max-width: 760px) {
-  .portrait-frame { width: 43%; }
-  .orb-root.with-portrait { left: 43%; width: 57%; }
-  .overlay-vignette.with-portrait,
-  .overlay-grain.with-portrait,
-  .overlay-scanlines.with-portrait { left: 43%; width: 57%; }
-  .hud-title.with-portrait,
-  .hud-hint.with-portrait { left: calc(43% + 12px); }
   .hud-controls { right: 10px; bottom: 12px; gap: 6px; }
   .hud-btn { height: 38px; padding: 0 8px; font-size: 11px; }
-  .command-status { max-width: 54vw; font-size: 8px; }
+  .command-status { max-width: 70vw; font-size: 8px; }
 }
 @media (max-width: 520px) {
-  .portrait-frame { width: 40%; }
-  .orb-root.with-portrait { left: 40%; width: 60%; }
-  .overlay-vignette.with-portrait,
-  .overlay-grain.with-portrait,
-  .overlay-scanlines.with-portrait { left: 40%; width: 60%; }
-  .hud-title.with-portrait,
-  .hud-hint.with-portrait { left: calc(40% + 10px); }
   .hud-title { top: 12px; font-size: 10px; }
   .hud-controls { right: 7px; bottom: 8px; }
   .hud-btn { min-width: 36px; height: 34px; font-size: 9px; letter-spacing: .03em; }
 }
-
 
 /* Matching live date/time HUD on the Orb pane. */
 .orb-clock {
@@ -336,3 +332,32 @@ body {
   .orb-clock { top: 52px; right: 8px; }
   .orb-clock-time { font-size: 14px; }
 }
+
+
+/* Floating Elisa music mini-player: stays inside the assistant dashboard. */
+.elisa-mini-player {
+  position: fixed;
+  z-index: 35;
+  left: 24px;
+  bottom: 26px;
+  width: min(330px, calc(100vw - 48px));
+  padding: 13px 14px 12px;
+  color: #e9efdf;
+  background: linear-gradient(145deg, rgba(11, 20, 15, .96), rgba(5, 10, 9, .94));
+  border: 1px solid rgba(169, 199, 154, .38);
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.48), 0 0 24px rgba(96, 160, 125, .12);
+  backdrop-filter: blur(18px);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.mini-player-topline { display:flex; align-items:center; gap:8px; color:#a9c79a; font-size:9px; letter-spacing:.18em; }
+.mini-player-live-dot { width:7px; height:7px; border-radius:50%; background:#8fce9c; box-shadow:0 0 10px #8fce9c; }
+.mini-player-close { margin-left:auto; border:0; background:transparent; color:#b9c9b1; font-size:21px; cursor:pointer; line-height:1; }
+.mini-player-track { margin-top:12px; color:#f4f0df; font:600 15px/1.25 Arial,sans-serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mini-player-status { margin-top:5px; color:#9db9a0; font-size:9px; letter-spacing:.12em; }
+.mini-player-actions { display:flex; gap:7px; margin-top:12px; }
+.mini-player-actions button { flex:1; padding:8px 5px; border:1px solid rgba(100,174,145,.32); border-radius:6px; color:#dcebd8; background:rgba(27,54,40,.55); font:10px ui-monospace,monospace; cursor:pointer; }
+.mini-player-actions button:hover { background:rgba(53,94,66,.7); border-color:rgba(169,220,175,.7); }
+.mini-player-note { margin-top:9px; color:rgba(205,220,198,.58); font:9px/1.4 Arial,sans-serif; }
+@media (max-width:760px) { .elisa-mini-player { left:10px; bottom:10px; width:min(280px, calc(100vw - 20px)); padding:10px; } .mini-player-track { font-size:12px; } .mini-player-actions button { font-size:8px; } }
+@media (max-width:520px) { .elisa-mini-player { width: min(250px, calc(100vw - 20px)); bottom: 54px; } }

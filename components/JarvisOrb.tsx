@@ -24,6 +24,8 @@ declare global {
       openApp: (name: string) => Promise<{ ok: boolean; message?: string }>;
       openUrl: (url: string) => Promise<{ ok: boolean; message?: string }>;
       isDesktop: boolean;
+      openYouTubeMini: (query: string) => Promise<{ ok: boolean; message?: string }>;
+      controlYouTubeMini: (action: "pause" | "resume" | "next" | "close") => Promise<{ ok: boolean; message?: string }>;
     };
   }
 }
@@ -54,6 +56,7 @@ export default function JarvisOrb() {
   const [portrait, setPortrait] = useState(true);
   const [orbNow, setOrbNow] = useState<Date | null>(null);
   const [commandMessage, setCommandMessage] = useState("SAY: ELISA, ROLL FAST · OPEN YOUTUBE AND PLAY…");
+  const [musicPlayer, setMusicPlayer] = useState<{ query: string; status: string } | null>(null);
 
   useEffect(() => {
     const tick = () => setOrbNow(new Date());
@@ -161,14 +164,34 @@ export default function JarvisOrb() {
     if (/\bzoom\s+out\b/.test(command)) { sceneRef.current?.zoomOut(); setCommandMessage("ORB ZOOMED OUT"); return; }
 
     const siteMatch = command.match(/\b(?:open|launch|go to|visit)\s+(?:the\s+)?(?:website\s+)?([a-z0-9.-]+\.[a-z]{2,})(?:\s|$)/i);
+    const pauseMusic = /\b(pause|stop)\s+(the\s+)?(music|song|youtube|player)\b/.test(command);
+    const resumeMusic = /\b(resume|continue|unpause)\s+(the\s+)?(music|song|youtube|player)\b/.test(command);
+    const nextMusic = /\b(next|skip)\s+(song|track|music)\b/.test(command);
+    if (pauseMusic || resumeMusic || nextMusic) {
+      const action = pauseMusic ? "pause" : resumeMusic ? "resume" : "next";
+      setMusicPlayer((current) => current ? { ...current, status: action === "pause" ? "PAUSED" : action === "resume" ? "RESUMING" : "SKIPPING" } : current);
+      setCommandMessage(action === "pause" ? "MUSIC PAUSED" : action === "resume" ? "MUSIC RESUMED" : "NEXT TRACK");
+      if (window.elisaDesktop?.isDesktop) void window.elisaDesktop.controlYouTubeMini(action);
+      return;
+    }
     const youtubeMatch = command.match(/\b(?:open|launch)\s+youtube\s*(?:and\s*)?(?:play|search\s+for)?\s*(.*)$/i)
-      || command.match(/\bplay\s+(.+?)\s+on\s+youtube\b/i);
+      || command.match(/\bplay\s+(.+?)\s+on\s+youtube\b/i)
+      || command.match(/^play\s+(.+)$/i)
+      || command.match(/^search\s+youtube\s+for\s+(.+)$/i);
     if (youtubeMatch) {
-      const query=(youtubeMatch[1]||"").trim();
-      const url=query?`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`:"https://www.youtube.com/";
-      setCommandMessage(query?`OPENING YOUTUBE · ${query.toUpperCase()}`:"OPENING YOUTUBE");
-      if (window.elisaDesktop?.isDesktop) void window.elisaDesktop.openUrl(url);
-      else { const opened=window.open(url,"_blank","noopener,noreferrer"); if(!opened) window.location.assign(url); }
+      let query=(youtubeMatch[1]||"").trim();
+      query=query.replace(/^(some|the song|song)\s+/i, "").replace(/\s+(please|now)$/i, "").trim();
+      setMusicPlayer({ query: query || "YouTube", status: "OPENING PLAYER" });
+      setCommandMessage(query?`ELISA MUSIC PLAYER · ${query.toUpperCase()}`:"ELISA MUSIC PLAYER · YOUTUBE");
+      if (window.elisaDesktop?.isDesktop) {
+        void window.elisaDesktop.openYouTubeMini(query).then(result => {
+          setMusicPlayer(current => current ? { ...current, status: result.ok ? "CHOOSE A VIDEO TO PLAY" : "PLAYER ERROR" } : current);
+        });
+      } else {
+        const url=query?`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`:"https://www.youtube.com/";
+        window.open(url,"_blank","noopener,noreferrer");
+        setMusicPlayer(current => current ? { ...current, status: "YOUTUBE OPENED IN NEW TAB" } : current);
+      }
       return;
     }
     if (siteMatch) {
@@ -291,7 +314,7 @@ export default function JarvisOrb() {
       <div className={`orb-clock ${layoutClass}`} aria-label="Orb local date and time">
         <span className="orb-clock-time">{orbNow ? new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(orbNow) : "--:--:--"}</span>
         <span className="orb-clock-date">{orbNow ? new Intl.DateTimeFormat(undefined, { weekday: "short", day: "2-digit", month: "short", year: "numeric" }).format(orbNow).toUpperCase() : "LOADING DATE"}</span>
-        <span className="orb-clock-status">ORB SYSTEM · ONLINE</span>
+        <span className="orb-clock-status">{portrait ? "ELISA SYSTEM · ONLINE" : "ORB SYSTEM · ONLINE"}</span>
       </div>
       <div className={`hud hud-hint ${layoutClass}`}>
         <div><span className="key">DRAG</span> spin&nbsp;&nbsp;<span className="key">SCROLL</span> zoom</div>
@@ -301,6 +324,25 @@ export default function JarvisOrb() {
           <div><span className="key">G</span> hand gestures&nbsp;&nbsp;<span className="key">R</span> reset&nbsp;&nbsp;<span className="key">+/−</span> zoom</div>
         )}
       </div>
+
+      {musicPlayer && (
+        <section className="elisa-mini-player" aria-label="Elisa music mini player">
+          <div className="mini-player-topline"><span className="mini-player-live-dot" /> ELISA · MUSIC PLAYER
+            <button type="button" className="mini-player-close" aria-label="Close music player" onClick={() => {
+              setMusicPlayer(null);
+              if (window.elisaDesktop?.isDesktop) void window.elisaDesktop.controlYouTubeMini("close");
+            }}>×</button>
+          </div>
+          <div className="mini-player-track">{musicPlayer.query}</div>
+          <div className="mini-player-status">{musicPlayer.status}</div>
+          <div className="mini-player-actions">
+            <button type="button" onClick={() => { setMusicPlayer(current => current ? {...current,status:"PAUSED"}:current); if(window.elisaDesktop?.isDesktop) void window.elisaDesktop.controlYouTubeMini("pause"); }}>Ⅱ Pause</button>
+            <button type="button" onClick={() => { setMusicPlayer(current => current ? {...current,status:"PLAYING"}:current); if(window.elisaDesktop?.isDesktop) void window.elisaDesktop.controlYouTubeMini("resume"); }}>▶ Resume</button>
+            <button type="button" onClick={() => { setMusicPlayer(current => current ? {...current,status:"SKIPPING"}:current); if(window.elisaDesktop?.isDesktop) void window.elisaDesktop.controlYouTubeMini("next"); }}>» Next</button>
+          </div>
+          <div className="mini-player-note">Choose a video in the compact YouTube window. Elisa stays active.</div>
+        </section>
+      )}
 
       <div className="hud hud-controls">
         <div className={`camera-panel${cameraOn ? " visible" : ""}`}>
@@ -328,7 +370,7 @@ export default function JarvisOrb() {
           <button type="button" className="hud-btn" aria-pressed={cameraOn} onClick={toggleGestures} disabled={camera === "starting"}>{camera === "starting" ? "INITIALIZING…" : cameraOn ? "GESTURES ON" : "GESTURES OFF"}</button>
         </div>
         <div className="hud-row">
-          <button type="button" className="hud-btn" aria-pressed={portrait} onClick={() => setPortrait((v) => !v)}>{portrait ? "HIDE ELISA" : "SHOW ELISA"}</button>
+          <button type="button" className="hud-btn" aria-pressed={portrait} onClick={() => setPortrait((v) => !v)}>{portrait ? "SHOW ORB" : "SHOW ELISA"}</button>
         </div>
         <div className="hud-row">
           <button type="button" className="hud-btn" onClick={() => sceneRef.current?.zoomIn()} aria-label="Zoom in">+</button>

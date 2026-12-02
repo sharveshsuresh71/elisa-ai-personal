@@ -165,3 +165,8 @@ For spoken commands that launch installed Windows applications and keep Elisa in
 4. Closing the window hides Elisa in the system tray. Reopen with the tray menu or `Ctrl+Shift+Space`. Quit from the tray menu.
 
 See `DESKTOP-VOICE-CONTROLS.md` for supported app names and spoken orb commands. The desktop bridge intentionally uses an allowlist for app launching; unknown spoken executable names are not executed.
+
+
+## Elisa YouTube mini-player
+
+Voice commands such as `play Believer`, `play [song] on YouTube`, `pause the music`, `resume the music`, and `next song` show Elisa's floating music card and open a compact always-on-top YouTube window in the Electron desktop app. Select a video in that window to begin playback. See `ELISA-MUSIC-MINI-PLAYER.md` for details and browser limitations.

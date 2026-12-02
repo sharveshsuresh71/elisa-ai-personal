@@ -2,8 +2,9 @@ const { app, BrowserWindow, Tray, Menu, ipcMain, shell, globalShortcut, nativeIm
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const http = require('node:http');
-let win, tray, nextServer;
+let win, tray, nextServer, musicWin;
 const PORT = 3217;
+const isDev = process.env.ELISA_DEV === '1';
 function waitForServer(url, attempts=60) {
   return new Promise((resolve,reject)=>{ let n=0; const ping=()=>{ const req=http.get(url,res=>{res.resume();resolve();}); req.on('error',()=>{ if(++n>=attempts) reject(new Error('Next.js server did not start')); else setTimeout(ping,500); }); }; ping(); });
 }
@@ -34,6 +35,50 @@ ipcMain.handle('elisa:open-app',async(_e,name)=>{
   try { spawn(cmd[0],cmd[1],{detached:true,stdio:'ignore',windowsHide:true}).unref(); return {ok:true}; }
   catch(err){ return {ok:false,message:String(err.message||err)}; }
 });
+
+function openYouTubeMini(query='') {
+  const q = String(query || '').trim().slice(0, 180);
+  const url = q ? `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}` : 'https://www.youtube.com/';
+  if (musicWin && !musicWin.isDestroyed()) {
+    musicWin.show();
+    musicWin.focus();
+    musicWin.loadURL(url);
+    return { ok: true };
+  }
+  musicWin = new BrowserWindow({
+    width: 520, height: 430, minWidth: 420, minHeight: 320,
+    title: 'ELISA · Music Player', parent: win, alwaysOnTop: true,
+    autoHideMenuBar: true, backgroundColor: '#070b09',
+    webPreferences: { contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
+  });
+  musicWin.webContents.setWindowOpenHandler(({ url: target }) => {
+    if (/^https:\/\//i.test(target) && new URL(target).hostname.endsWith('youtube.com')) {
+      musicWin.loadURL(target);
+    } else if (/^https:\/\//i.test(target)) shell.openExternal(target);
+    return { action: 'deny' };
+  });
+  musicWin.on('closed', () => { musicWin = null; });
+  musicWin.loadURL(url);
+  return { ok: true };
+}
+
+ipcMain.handle('elisa:youtube-mini-open', async (_event, query) => {
+  try { return openYouTubeMini(query); }
+  catch (err) { return { ok: false, message: String(err.message || err) }; }
+});
+ipcMain.handle('elisa:youtube-mini-control', async (_event, action) => {
+  if (action === 'close') { if (musicWin && !musicWin.isDestroyed()) musicWin.close(); return { ok: true }; }
+  if (!musicWin || musicWin.isDestroyed()) return { ok: false, message: 'Music player is not open' };
+  const scripts = {
+    pause: `document.querySelector('video')?.pause()`,
+    resume: `document.querySelector('video')?.play()`,
+    next: `document.querySelector('a.ytp-next-button, button.ytp-next-button')?.click() || document.querySelector('video')?.pause()`
+  };
+  if (!scripts[action]) return { ok: false, message: 'Unsupported music action' };
+  try { await musicWin.webContents.executeJavaScript(scripts[action], true); return { ok: true }; }
+  catch (err) { return { ok: false, message: String(err.message || err) }; }
+});
+
 ipcMain.handle('elisa:open-url',async(_e,url)=>{
   try { const u=new URL(String(url)); if(!['https:','http:'].includes(u.protocol)) throw new Error('Only web URLs are allowed'); await shell.openExternal(u.toString()); return {ok:true}; }
   catch(err){ return {ok:false,message:String(err.message||err)}; }
