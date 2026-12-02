@@ -244,6 +244,20 @@ body {
   z-index: 5;
   display: block;
   background: #080b08;
+  transition: width .45s ease, opacity .35s ease;
+}
+.portrait-frame.portrait-hidden {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.portrait-frame.portrait-visible {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
+.orb-root {
+  transition: left .45s ease, width .45s ease;
 }
 .orb-root.with-portrait {
   left: 48%;

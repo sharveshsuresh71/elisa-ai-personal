@@ -275,16 +275,14 @@ export default function JarvisOrb() {
     <>
       <div ref={containerRef} className={`orb-root ${layoutClass}`} />
 
-      {portrait && (
-        <iframe
-          ref={portraitRef}
-          className="portrait-frame"
-          src="/elisa-portrait.html?v=13"
-          title="Elisa particle portrait"
-          loading="eager"
-          allow="autoplay"
-        />
-      )}
+      <iframe
+        ref={portraitRef}
+        className={`portrait-frame${portrait ? " portrait-visible" : " portrait-hidden"}`}
+        src="/elisa-portrait.html?v=14"
+        title="Elisa live particle portrait"
+        loading="eager"
+        allow="autoplay"
+      />
 
       <div className={`overlay-vignette ${layoutClass}`} />
       <div className={`overlay-grain ${layoutClass}`} />
