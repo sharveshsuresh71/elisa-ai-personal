@@ -1,11 +1,25 @@
-# Elisa particle portrait redesign
+# Elisa particle style B + Orb clock
 
-Updated `public/elisa-portrait.html` to use the uploaded `public/elisa-reference.jpg` as the source for a photo-faithful particle cloud.
+This update uses the supplied `public/elisa-reference.jpg` as the sole source for Elisa's portrait particles. The reference photo in the project was byte-checked against the uploaded image.
 
-- Replaced the generic oval-like distribution with a head-and-shoulders silhouette mask fitted to the supplied portrait.
-- Changed particle selection to feature-weighted sampling using luminance, local contrast, and edge detail so facial landmarks and hair strands survive the conversion.
-- Added subtle per-particle depth for gentle head parallax while keeping torso particles stationary.
-- Retained the existing WebGL loader, eye-blink animation, cursor light, clock, and page styling.
-- Updated the image cache version to `v=12`.
+## Particle rendering
 
-The inline JavaScript passed `node --check`. A full Next.js production build was not verified because dependency installation timed out in this environment.
+- Dense style B point cloud with approximately 65,740 portrait points plus 260 ambient dust points.
+- A 2-pixel source sampling lattice and systematic weighted sampling prevent the repeated random clumps that made the old portrait look noisy.
+- Sampling weights preserve facial highlights, eye/lip detail, hair edges, and shoulder contours from the actual photograph.
+- Particle opacity follows source luminance and local contrast, so dark hair and the dark shirt remain darker instead of becoming a solid white mannequin.
+- Crisp ivory-white points on the moss-black background; no generated face, generic oval, visor overlay, or unrelated stock portrait is added.
+- Existing eye blink, gentle head parallax, cursor light, loader, and floating dust remain.
+
+## Date and time
+
+- The portrait page retains its live local date/time HUD.
+- The Orb pane now has its own matching live local date/time HUD, refreshed every second.
+
+## Files changed
+
+- `public/elisa-portrait.html` — source-photo particle sampling and crisp point rendering; image cache key `v=13`.
+- `components/JarvisOrb.tsx` — independent live clock for the Orb pane and portrait cache version.
+- `app/globals.css` — digital Orb clock styling and responsive placement.
+
+The inline portrait JavaScript passed `node --check`. TypeScript/Next.js production build could not be run because `npm ci` timed out in this environment; run `npm ci` and `npm run build` locally before deployment.

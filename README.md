@@ -142,3 +142,15 @@ Click **VOICE COMMANDS OFF** to enable browser speech recognition (Chrome/Edge).
 - “Elisa, open YouTube and play [song/video]” — opens YouTube search results for the requested title.
 
 YouTube search is opened in a new tab when the browser permits it. The browser/YouTube autoplay policy may still require the user to choose a result and press Play; a website cannot reliably force audible playback without that user gesture. These are local browser voice commands, not a connection to an external MCP server. To connect a real MCP server, configure its endpoint and authentication in a separate backend integration.
+
+
+## Elisa particle portrait + Orb clock
+
+The main page includes the photo-driven Elisa particle portrait beside the interactive Orb. Both panes show a live local date and time. The portrait uses `public/elisa-reference.jpg` as its source image; replace that file only if you intentionally want a different portrait.
+
+For a clean install and production check:
+
+```bash
+npm ci
+npm run build
+```

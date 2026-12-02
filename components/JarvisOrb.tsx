@@ -43,7 +43,15 @@ export default function JarvisOrb() {
   const [status, setStatus] = useState<TrackerStatus>({ hands: 0, mode: "idle" });
   const [error, setError] = useState<string | null>(null);
   const [portrait, setPortrait] = useState(true);
+  const [orbNow, setOrbNow] = useState<Date | null>(null);
   const [commandMessage, setCommandMessage] = useState("SAY: ELISA, ROLL FAST · OPEN YOUTUBE AND PLAY…");
+
+  useEffect(() => {
+    const tick = () => setOrbNow(new Date());
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const voice = useVoiceAgent({
     onVoiceLevel: (level) => {
@@ -238,7 +246,7 @@ export default function JarvisOrb() {
         <iframe
           ref={portraitRef}
           className="portrait-frame"
-          src="/elisa-portrait.html?v=8"
+          src="/elisa-portrait.html?v=13"
           title="Elisa particle portrait"
           loading="eager"
           allow="autoplay"
@@ -249,6 +257,11 @@ export default function JarvisOrb() {
       <div className={`overlay-grain ${layoutClass}`} />
       <div className={`overlay-scanlines ${layoutClass}`} />
       <div className={`hud hud-title ${layoutClass}`}>E.L.I.S.A.</div>
+      <div className={`orb-clock ${layoutClass}`} aria-label="Orb local date and time">
+        <span className="orb-clock-time">{orbNow ? new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(orbNow) : "--:--:--"}</span>
+        <span className="orb-clock-date">{orbNow ? new Intl.DateTimeFormat(undefined, { weekday: "short", day: "2-digit", month: "short", year: "numeric" }).format(orbNow).toUpperCase() : "LOADING DATE"}</span>
+        <span className="orb-clock-status">ORB SYSTEM · ONLINE</span>
+      </div>
       <div className={`hud hud-hint ${layoutClass}`}>
         <div><span className="key">DRAG</span> spin&nbsp;&nbsp;<span className="key">SCROLL</span> zoom</div>
         {cameraOn ? (

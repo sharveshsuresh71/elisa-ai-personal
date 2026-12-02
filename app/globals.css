@@ -294,3 +294,31 @@ body {
   .hud-controls { right: 7px; bottom: 8px; }
   .hud-btn { min-width: 36px; height: 34px; font-size: 9px; letter-spacing: .03em; }
 }
+
+
+/* Matching live date/time HUD on the Orb pane. */
+.orb-clock {
+  position: fixed;
+  z-index: 21;
+  top: 20px;
+  right: 28px;
+  min-width: 174px;
+  text-align: right;
+  color: #a9c79a;
+  font: 9px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: .17em;
+  text-shadow: 0 0 12px rgba(169,199,154,.28);
+  pointer-events: none;
+}
+.orb-clock-time { display: block; color: #f4f0df; font-size: 19px; letter-spacing: .12em; font-weight: 500; }
+.orb-clock-date { display: block; color: #a9c79a; font-size: 9px; letter-spacing: .16em; }
+.orb-clock-status { display: block; color: #71836b; font-size: 8px; letter-spacing: .2em; margin-top: 3px; }
+@media (max-width: 760px) {
+  .orb-clock { top: 14px; right: 12px; min-width: 130px; }
+  .orb-clock-time { font-size: 16px; }
+  .orb-clock-date { font-size: 8px; }
+}
+@media (max-width: 520px) {
+  .orb-clock { top: 52px; right: 8px; }
+  .orb-clock-time { font-size: 14px; }
+}
