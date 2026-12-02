@@ -15,6 +15,8 @@ export interface OrbSceneApi {
   resetView(): void;
   /** Feed a 0..1 audio level to make the orb glow pulse while ELISA speaks. */
   setVoiceLevel(level: number): void;
+  /** Set continuous camera orbit speed in radians per second; zero stops. */
+  setAutoSpin(speed: number): void;
   dispose(): void;
 }
 
@@ -700,11 +702,16 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
   let rafId = 0;
   let disposed = false;
   let voiceLevel = 0; // 0..1, driven externally while ELISA is speaking
+  let autoSpinSpeed = 0;
+  let previousFrameTime = 0;
 
   function animate() {
     if (disposed) return;
     rafId = requestAnimationFrame(animate);
     const t = clock.getElapsedTime();
+    const dt = previousFrameTime ? Math.min(0.05, t - previousFrameTime) : 0;
+    previousFrameTime = t;
+    if (autoSpinSpeed !== 0 && dt > 0) rotateBy(autoSpinSpeed * dt, 0);
 
     // Outer shell rotation
     outerShell.rotation.y += 0.0015;
@@ -827,12 +834,15 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
     composer.setSize(w, h);
   }
   window.addEventListener("resize", onResize);
+  const resizeObserver = new ResizeObserver(onResize);
+  resizeObserver.observe(container);
 
   // ——— CLEANUP ———
   function dispose() {
     disposed = true;
     cancelAnimationFrame(rafId);
     window.removeEventListener("resize", onResize);
+    resizeObserver.disconnect();
     controls.dispose();
     scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
@@ -859,6 +869,9 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
     /** Feed a 0..1 audio level to make the orb glow pulse while ELISA speaks. */
     setVoiceLevel: (level: number) => {
       voiceLevel = Math.min(1, Math.max(0, level));
+    },
+    setAutoSpin: (speed: number) => {
+      autoSpinSpeed = THREE.MathUtils.clamp(speed, -4, 4);
     },
     dispose,
   };

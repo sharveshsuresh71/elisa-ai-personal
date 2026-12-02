@@ -233,3 +233,64 @@ body {
     display: none;
   }
 }
+
+/* Elisa portrait + orb split workspace: no full-screen iframe overlap. */
+.portrait-frame {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 48%;
+  height: 100%;
+  border: 0;
+  z-index: 5;
+  display: block;
+  background: #080b08;
+}
+.orb-root.with-portrait {
+  left: 48%;
+  right: 0;
+  width: 52%;
+}
+.overlay-vignette.with-portrait,
+.overlay-grain.with-portrait,
+.overlay-scanlines.with-portrait {
+  left: 48%;
+  width: 52%;
+}
+.hud-title.with-portrait {
+  left: calc(48% + 24px);
+}
+.hud-hint.with-portrait {
+  left: calc(48% + 24px);
+}
+.command-status {
+  max-width: min(280px, 48vw);
+  color: #a9c79a;
+  font: 9px/1.45 "Courier New", monospace;
+  letter-spacing: .12em;
+  text-align: right;
+  text-shadow: 0 0 8px rgba(169,199,154,.45);
+}
+@media (max-width: 760px) {
+  .portrait-frame { width: 43%; }
+  .orb-root.with-portrait { left: 43%; width: 57%; }
+  .overlay-vignette.with-portrait,
+  .overlay-grain.with-portrait,
+  .overlay-scanlines.with-portrait { left: 43%; width: 57%; }
+  .hud-title.with-portrait,
+  .hud-hint.with-portrait { left: calc(43% + 12px); }
+  .hud-controls { right: 10px; bottom: 12px; gap: 6px; }
+  .hud-btn { height: 38px; padding: 0 8px; font-size: 11px; }
+  .command-status { max-width: 54vw; font-size: 8px; }
+}
+@media (max-width: 520px) {
+  .portrait-frame { width: 40%; }
+  .orb-root.with-portrait { left: 40%; width: 60%; }
+  .overlay-vignette.with-portrait,
+  .overlay-grain.with-portrait,
+  .overlay-scanlines.with-portrait { left: 40%; width: 60%; }
+  .hud-title.with-portrait,
+  .hud-hint.with-portrait { left: calc(40% + 10px); }
+  .hud-title { top: 12px; font-size: 10px; }
+  .hud-controls { right: 7px; bottom: 8px; }
+  .hud-btn { min-width: 36px; height: 34px; font-size: 9px; letter-spacing: .03em; }
+}

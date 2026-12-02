@@ -127,3 +127,18 @@ Set these variables in the agent/Railway worker service:
 - `ELEVENLABS_VOICE_ID=rhS7yjXTU4uIlRxXhNW7`
 
 After deploying both services, press TALK TO ELISA. ELISA should immediately speak a short greeting, then answer each spoken turn. The frontend also unlocks LiveKit audio from the button gesture to avoid browser autoplay blocking.
+
+## Elisa portrait + voice orb commands
+
+The home screen now opens in a split layout: Elisa's particle portrait stays in the left panel while the interactive Three.js orb remains visible on the right. The orb canvas observes its container size so switching between split and orb-only layouts resizes correctly.
+
+Click **VOICE COMMANDS OFF** to enable browser speech recognition (Chrome/Edge). Supported spoken commands include:
+
+- “Elisa, roll fast” / “spin fast” — orbit the camera quickly.
+- “Elisa, roll slow” — orbit gently.
+- “Elisa, stop rolling” — stop camera orbit.
+- “Elisa, zoom in” / “zoom out”.
+- “Elisa, reset orb”.
+- “Elisa, open YouTube and play [song/video]” — opens YouTube search results for the requested title.
+
+YouTube search is opened in a new tab when the browser permits it. The browser/YouTube autoplay policy may still require the user to choose a result and press Play; a website cannot reliably force audible playback without that user gesture. These are local browser voice commands, not a connection to an external MCP server. To connect a real MCP server, configure its endpoint and authentication in a separate backend integration.
