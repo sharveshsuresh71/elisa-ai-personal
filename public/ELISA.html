@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Noa Ellsworth</title>
-<meta name="description" content="A point cloud portrait of a botanist, built from 66,000 dots. Move the light.">
+<title>Elisa — Botanist of Light</title>
+<meta name="description" content="Elisa, a living point-cloud portrait built from 66,000 dots. Move the light.">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <style>
 @font-face{font-family:"Geist";src:url("https://fonts.gstatic.com/s/geist/v5/gyByhwUxId8gMEwcGFU.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
@@ -108,24 +108,23 @@ body{font-family:var(--font-sans);-webkit-font-smoothing:antialiased;-moz-osx-fo
     <span class="label">66,000 dots</span>
   </div>
 
-  <a class="logo" href="./">Noa.</a>
-  <h1 class="name">Noa Ellsworth</h1>
-  <p class="tagline">Grows quiet things with AI</p>
+  <a class="logo" href="./">Elisa.</a>
+  <h1 class="name">Elisa</h1>
+  <p class="tagline">A botanist made of light</p>
   <p class="hint">Move the light</p>
-  <a class="pill" href="#">How this page was made →</a>
+  <a class="pill" href="#" aria-label="How this page was made">How this page was made →</a>
 </main>
 
 <script type="module">
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
+
 
 THREE.ColorManagement.enabled = false;
 
 /* ——— constants ——— */
-const MODEL_URL = 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261115_071021_742152ba-5554-4270-9dc5-286bcff36a1a.glb';
+const PORTRAIT_URL = '/elisa-cutout.png';
+const DEPTH_URL = '/elisa-depth.png';
 const DOT_COUNT = 66000;
-const CANDIDATES = DOT_COUNT * 5;
 const VISOR_COUNT = 950 + 380 + 140 + 1500 + 140; // top bar, lower edge, ends, lens, arms = 3110
 const VOX = 0.022;
 const W = 0.215;
@@ -214,6 +213,8 @@ attribute vec3 aNormal;
 attribute float aRand;
 attribute float aPart;
 attribute vec2 aShade;
+attribute float aTone;
+varying float vTone;
 varying float vB;
 varying float vA;
 varying float vPart;
@@ -286,7 +287,7 @@ void main(){
   gl_Position = projectionMatrix*mv;
   gl_PointSize = uSize*(0.45+r2*r2*1.3)*(1.0+sh*0.6)/max(-mv.z,0.001);
 
-  vB = b; vA = a; vPart = aPart; vGlint = gl; vShine = sh;
+  vB = b; vA = a; vPart = aPart; vGlint = gl; vShine = sh; vTone = aTone;
 }
 `;
 
@@ -299,11 +300,14 @@ varying float vA;
 varying float vPart;
 varying float vGlint;
 varying float vShine;
+varying float vTone;
 void main(){
   float d = length(gl_PointCoord-vec2(0.5));
   if(d>0.5) discard;
   float g = exp(-16.0*d*d)*vA;
-  vec3 col = mix(uInk, uCream, vShine*0.6);
+  vec3 photoTone = mix(vec3(0.23,0.31,0.25), vec3(0.88,0.84,0.72), clamp(vTone,0.0,1.0));
+  vec3 col = mix(uInk, photoTone, 0.72);
+  col = mix(col, uCream, vShine*0.6);
   if(vPart>2.5) col = mix(col, uBlue, 0.6);
   col = mix(col, uBlue, vGlint*0.7);
   gl_FragColor = vec4(col*vB*g, 1.0);
@@ -412,308 +416,101 @@ const dustMat = new THREE.ShaderMaterial({
   scene.add(pts);
 }
 
-/* ——— build the dots from the model ——— */
-function buildDots(sourceGeom) {
-  const sampler = new MeshSurfaceSampler(new THREE.Mesh(sourceGeom)).build();
 
-  // 1. candidates
-  const cp = new Float32Array(CANDIDATES * 3);
-  const cn = new Float32Array(CANDIDATES * 3);
-  const tp = new THREE.Vector3();
-  const tn = new THREE.Vector3();
-  for (let i = 0; i < CANDIDATES; i++) {
-    sampler.sample(tp, tn);
-    cp[i * 3] = tp.x; cp[i * 3 + 1] = tp.y; cp[i * 3 + 2] = tp.z;
-    cn[i * 3] = tn.x; cn[i * 3 + 1] = tn.y; cn[i * 3 + 2] = tn.z;
-  }
-
-  // 2. leaves (x > 0.13, y > 0.6, outside the cylinder)
-  const isLeafCand = new Uint8Array(CANDIDATES);
-  const leaves = [];
-  for (let i = 0; i < CANDIDATES; i++) {
-    const x = cp[i * 3], y = cp[i * 3 + 1], z = cp[i * 3 + 2];
-    if (x > 0.13 && y > 0.6 && (x - 0.02) ** 2 + (z + 0.06) ** 2 > 0.035) {
-      isLeafCand[i] = 1;
-      leaves.push(i);
-    }
-  }
-  const keptLeaves = leaves.slice(0, Math.round(leaves.length * 0.6));
-
-  // 3. even density for the bust (voxel cap, leaves excluded)
-  const bustNeeded = DOT_COUNT - VISOR_COUNT - keptLeaves.length;
-  const keyArr = new Float64Array(CANDIDATES);
-  const vkey = (x, y, z) => {
-    const ix = Math.floor(x / VOX) + 512;
-    const iy = Math.floor(y / VOX) + 512;
-    const iz = Math.floor(z / VOX) + 512;
-    return (ix * 1024 + iy) * 1024 + iz;
-  };
-  const counts = new Map();
-  for (let i = 0; i < CANDIDATES; i++) {
-    if (isLeafCand[i]) continue;
-    const k = vkey(cp[i * 3], cp[i * 3 + 1], cp[i * 3 + 2]);
-    keyArr[i] = k;
-    counts.set(k, (counts.get(k) || 0) + 1);
-  }
-  const countVals = Array.from(counts.values());
-  const target = bustNeeded * 1.8;
-  const sumCap = (cap) => {
-    let s = 0;
-    for (const c of countVals) s += Math.min(c, cap);
-    return s;
-  };
-  let lo = 1;
-  let hi = countVals.reduce((a, b) => Math.max(a, b), 1);
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (sumCap(mid) >= target) hi = mid;
-    else lo = mid + 1;
-  }
-  const cap = lo;
-
-  const used = new Map();
-  const pool = [];
-  const inPool = new Uint8Array(CANDIDATES);
-  for (let i = 0; i < CANDIDATES; i++) {
-    if (isLeafCand[i]) continue;
-    const k = keyArr[i];
-    const u = used.get(k) || 0;
-    if (u < cap) {
-      used.set(k, u + 1);
-      pool.push(i);
-      inPool[i] = 1;
-    }
-  }
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(R() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  const bustIdx = pool.slice(0, bustNeeded);
-  if (bustIdx.length < bustNeeded) {
-    for (let i = 0; i < CANDIDATES && bustIdx.length < bustNeeded; i++) {
-      if (!isLeafCand[i] && !inPool[i]) bustIdx.push(i);
-    }
-  }
-
-  // 4. visor fitted to the face
-  const GX = 64, GY = 26;
-  const grid = new Float32Array(GX * GY).fill(-Infinity);
-  for (let i = 0; i < CANDIDATES; i++) {
-    if (cn[i * 3 + 2] < 0.2) continue;
-    const x = cp[i * 3], y = cp[i * 3 + 1], z = cp[i * 3 + 2];
-    if (x < -0.32 || x > 0.32 || y < 0.2 || y > 0.45) continue;
-    const ix = Math.min(GX - 1, Math.floor((x + 0.32) / 0.01));
-    const iy = Math.min(GY - 1, Math.floor((y - 0.2) / 0.01));
-    const k = ix * GY + iy;
-    if (z > grid[k]) grid[k] = z;
-  }
-  const faceH = (x, y) => {
-    const ix = Math.floor((x + 0.32) / 0.01);
-    const iy = Math.floor((y - 0.2) / 0.01);
-    let m = -Infinity;
-    for (let a = -1; a <= 1; a++) {
-      for (let b = -1; b <= 1; b++) {
-        const xi = ix + a, yi = iy + b;
-        if (xi < 0 || xi >= GX || yi < 0 || yi >= GY) continue;
-        const v = grid[xi * GY + yi];
-        if (v > m) m = v;
-      }
-    }
-    return m;
-  };
-
-  let front = -Infinity;
-  for (let x = -0.06; x <= 0.06 + 1e-9; x += 0.005) {
-    for (let y = 0.30; y <= 0.36 + 1e-9; y += 0.005) {
-      const h = faceH(x, y);
-      if (h > front) front = h;
-    }
-  }
-  front += CLEAR;
-  if (!Number.isFinite(front)) front = 0.1;
-
-  const topY = (x) => 0.378 - 0.022 * (x / W) ** 2;
-  const lowY = (x) => 0.282 + 0.032 * Math.exp(-((x / 0.034) ** 2)) + 0.026 * (x / W) ** 4;
-
-  let wrap = Infinity;
-  for (let x = -W; x <= W + 1e-9; x += 0.01) {
-    if (Math.abs(x) < 0.05) continue;
-    let need = -Infinity;
-    const lo2 = lowY(x), hi2 = topY(x);
-    for (let y = lo2; y <= hi2; y += 0.005) {
-      const h = faceH(x, y);
-      if (h > need) need = h;
-    }
-    const v = (front - need - 0.7 * CLEAR) / (x * x);
-    if (Number.isFinite(v) && v < wrap) wrap = v;
-  }
-  if (!Number.isFinite(wrap)) wrap = 2.4;
-
-  const zAt = (x) => front - wrap * x * x;
-  const nrmV = (x) => {
-    const nx = 2 * wrap * x, ny = 0, nz = 1;
-    const l = Math.hypot(nx, ny, nz);
-    return [nx / l, ny / l, nz / l];
-  };
-
-  // 5. assemble final dots (model units)
-  const P = new Float32Array(DOT_COUNT * 3);
-  const Nn = new Float32Array(DOT_COUNT * 3);
-  const PART = new Float32Array(DOT_COUNT);
-  let idx = 0;
-  const pushDot = (x, y, z, nx, ny, nz, part) => {
-    const k = idx++;
-    P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = z;
-    Nn[k * 3] = nx; Nn[k * 3 + 1] = ny; Nn[k * 3 + 2] = nz;
-    PART[k] = part;
-  };
-
-  // visor: top bar (950), lower edge (380), ends (70 x2), lens (1500), arms (70 x2)
-  for (let k = 0; k < 950; k++) {
-    const x = -W + 2 * W * R();
-    const y = topY(x) - 0.016 * R() * R() + (R() - 0.5) * 0.0008;
-    const [nx, ny, nz] = nrmV(x);
-    pushDot(x, y, zAt(x) + 0.004, nx, ny, nz, 2);
-  }
-  for (let k = 0; k < 380; k++) {
-    const x = -W + 2 * W * R();
-    const y = lowY(x) + (R() - 0.5) * 0.0008;
-    const [nx, ny, nz] = nrmV(x);
-    pushDot(x, y, zAt(x) + 0.002, nx, ny, nz, 2);
-  }
-  for (const s of [-1, 1]) {
-    for (let k = 0; k < 70; k++) {
-      const x = s * W;
-      const y = lowY(x) + (topY(x) - lowY(x)) * R();
-      const [nx, ny, nz] = nrmV(x);
-      pushDot(x, y, zAt(x), nx, ny, nz, 2);
-    }
-  }
-  for (let k = 0; k < 1500; k++) {
-    const x = -W + 2 * W * R();
-    const y = lowY(x) + (topY(x) - lowY(x)) * R();
-    const [nx, ny, nz] = nrmV(x);
-    pushDot(x, y, zAt(x), nx, ny, nz, 3);
-  }
-  for (const s of [-1, 1]) {
-    for (let k = 0; k < 70; k++) {
-      const t = R();
-      const x = s * (W + 0.03 * t);
-      const y = topY(W) - 0.008;
-      const z = zAt(W) - 0.15 * t;
-      const [nx, ny, nz] = nrmV(s * W);
-      pushDot(x, y, z, nx, ny, nz, 2);
-    }
-  }
-
-  // leaves
-  for (const i of keptLeaves) {
-    pushDot(cp[i * 3], cp[i * 3 + 1], cp[i * 3 + 2], cn[i * 3], cn[i * 3 + 1], cn[i * 3 + 2], 1);
-  }
-  // bust
-  for (const i of bustIdx) {
-    pushDot(cp[i * 3], cp[i * 3 + 1], cp[i * 3 + 2], cn[i * 3], cn[i * 3 + 1], cn[i * 3 + 2], 0);
-  }
-  if (idx !== DOT_COUNT) throw new Error(`dot count ${idx} != ${DOT_COUNT}`);
-
-  // 6. depth values from candidates within R (first half of candidates)
-  const RS = 0.03;
-  const half = CANDIDATES >> 1;
-  const key3 = (ix, iy, iz) => ((ix + 1024) * 2048 + (iy + 1024)) * 2048 + (iz + 1024);
-  const hash = new Map();
-  for (let i = 0; i < half; i++) {
-    const k = key3(Math.floor(cp[i * 3] / RS), Math.floor(cp[i * 3 + 1] / RS), Math.floor(cp[i * 3 + 2] / RS));
-    let arr = hash.get(k);
-    if (!arr) { arr = []; hash.set(k, arr); }
-    arr.push(i);
-  }
-  const ridgeRaw = new Float32Array(DOT_COUNT);
-  const nbCount = new Uint32Array(DOT_COUNT);
-  for (let d = 0; d < DOT_COUNT; d++) {
-    const px = P[d * 3], py = P[d * 3 + 1], pz = P[d * 3 + 2];
-    const nx = Nn[d * 3], ny = Nn[d * 3 + 1], nz = Nn[d * 3 + 2];
-    const cx = Math.floor(px / RS), cy = Math.floor(py / RS), cz = Math.floor(pz / RS);
-    let cnt = 0, sx = 0, sy = 0, sz = 0;
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dz = -1; dz <= 1; dz++) {
-          const arr = hash.get(key3(cx + dx, cy + dy, cz + dz));
-          if (!arr) continue;
-          for (const i of arr) {
-            const ox = cp[i * 3] - px, oy = cp[i * 3 + 1] - py, oz = cp[i * 3 + 2] - pz;
-            if (ox * ox + oy * oy + oz * oz <= RS * RS) {
-              cnt++; sx += ox; sy += oy; sz += oz;
-            }
-          }
-        }
-      }
-    }
-    nbCount[d] = cnt;
-    if (cnt > 0) {
-      const ax = sx / cnt, ay = sy / cnt, az = sz / cnt;
-      ridgeRaw[d] = -(ax * nx + ay * ny + az * nz) / RS;
-    }
-  }
-  const absR = Float32Array.from(ridgeRaw, (v) => Math.abs(v)).sort();
-  const p90 = absR[Math.floor(0.9 * (absR.length - 1))] || 1;
-  const sortedCnt = Uint32Array.from(nbCount).sort();
-  const med = sortedCnt[sortedCnt.length >> 1];
-
-  const SHADE = new Float32Array(DOT_COUNT * 2);
-  for (let d = 0; d < DOT_COUNT; d++) {
-    SHADE[d * 2] = Math.max(-1, Math.min(1, ridgeRaw[d] / p90));
-    SHADE[d * 2 + 1] = med > 0 ? Math.max(0, Math.min(1, 1 - nbCount[d] / (0.55 * med))) : 0;
-  }
-
-  // 7. placement into world space, glint bounds, random per dot
-  const WORLD = new Float32Array(DOT_COUNT * 3);
-  const RAND = new Float32Array(DOT_COUNT);
-  let glintMin = Infinity, glintMax = -Infinity;
-  for (let d = 0; d < DOT_COUNT; d++) {
-    const wx = P[d * 3] * 2.8;
-    const wy = P[d * 3 + 1] * 2.8 - 0.68;
-    const wz = P[d * 3 + 2] * 2.8;
-    WORLD[d * 3] = wx; WORLD[d * 3 + 1] = wy; WORLD[d * 3 + 2] = wz;
-    RAND[d] = R();
-    if (PART[d] !== 0) {
-      if (wx < glintMin) glintMin = wx;
-      if (wx > glintMax) glintMax = wx;
-    }
-  }
-
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(WORLD, 3));
-  g.setAttribute('aNormal', new THREE.BufferAttribute(Nn, 3));
-  g.setAttribute('aRand', new THREE.BufferAttribute(RAND, 1));
-  g.setAttribute('aPart', new THREE.BufferAttribute(PART, 1));
-  g.setAttribute('aShade', new THREE.BufferAttribute(SHADE, 2));
-  return { geometry: g, glintMin, glintMax };
+/* ——— build Elisa's dots from her supplied portrait + depth map ——— */
+async function loadImage(url) {
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = url;
+  await img.decode();
+  return img;
 }
-
-/* ——— loading ——— */
-async function downloadModel(onProgress) {
-  const res = await fetch(MODEL_URL);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const total = Number(res.headers.get('Content-Length')) || 0;
-  if (!res.body) return res.arrayBuffer();
-  const reader = res.body.getReader();
-  const chunks = [];
-  let got = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    got += value.length;
-    onProgress(total ? got / total : Math.min(0.95, got / 1.5e6));
+async function buildDotsFromPortrait() {
+  const [portrait, depthImage] = await Promise.all([loadImage(PORTRAIT_URL), loadImage(DEPTH_URL)]);
+  const w = portrait.naturalWidth, h = portrait.naturalHeight;
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const cx = cv.getContext('2d', {willReadFrequently:true});
+  cx.drawImage(portrait,0,0);
+  const pixels = cx.getImageData(0,0,w,h).data;
+  const dv = document.createElement('canvas'); dv.width = w; dv.height = h;
+  const dx = dv.getContext('2d', {willReadFrequently:true});
+  dx.drawImage(depthImage,0,0,w,h);
+  const depth = dx.getImageData(0,0,w,h).data;
+  const candidates = [];
+  // The cutout alpha is the silhouette mask. Oversample to guarantee an even, stable cloud.
+  for (let y=0; y<h; y+=2) for (let x=0; x<w; x+=2) {
+    const k=(y*w+x)*4;
+    if (pixels[k+3] > 22) candidates.push([x,y]);
   }
-  const all = new Uint8Array(got);
-  let off = 0;
-  for (const c of chunks) { all.set(c, off); off += c.length; }
-  return all.buffer;
-}
-
-function parseModel(buf) {
-  return new Promise((resolve, reject) => new GLTFLoader().parse(buf, '', resolve, reject));
+  if (candidates.length < 66000) throw new Error('Elisa portrait mask has too few visible pixels');
+  const TOTAL=66000, VISOR=2200, LEAVES=900, BODY=TOTAL-VISOR-LEAVES;
+  const P=new Float32Array(TOTAL*3), N=new Float32Array(TOTAL*3);
+  const PART=new Float32Array(TOTAL), TONE=new Float32Array(TOTAL);
+  const RAND=new Float32Array(TOTAL);
+  const widthWorld=3.65, heightWorld=4.55;
+  const zAt=(x,y)=>{
+    const q=(y*w+x)*4;
+    return (depth[q]/255)*0.72;
+  };
+  const normalAt=(x,y)=>{
+    const xl=Math.max(0,x-3), xr=Math.min(w-1,x+3), yu=Math.max(0,y-3), yd=Math.min(h-1,y+3);
+    const zx=zAt(xl,y)-zAt(xr,y), zy=zAt(yu,y)-zAt(yd,y);
+    const nx=zx*2.1, ny=zy*2.1, nz=1;
+    const l=Math.hypot(nx,ny,nz); return [nx/l,ny/l,nz/l];
+  };
+  const setDot=(i,x,y,part,extraZ=0)=>{
+    const px=Math.max(0,Math.min(w-1,Math.round(x))), py=Math.max(0,Math.min(h-1,Math.round(y)));
+    const k=(py*w+px)*4;
+    const wx=(px/w-.5)*widthWorld;
+    const wy=(.5-py/h)*heightWorld-0.15;
+    const wz=zAt(px,py)+extraZ;
+    P.set([wx/2.8,(wy+0.68)/2.8,wz/2.8],i*3);
+    const nn=normalAt(px,py); N.set(nn,i*3);
+    PART[i]=part;
+    const lum=(0.2126*pixels[k]+0.7152*pixels[k+1]+0.0722*pixels[k+2])/255;
+    // lift dark hair details while retaining eyes, brows, lips and facial contour.
+    TONE[i]=Math.max(0.12,Math.min(1,0.18+lum*0.9));
+    RAND[i]=R();
+  };
+  // Uniformly sample the whole silhouette; reject background and avoid clumping by shuffling.
+  for(let i=candidates.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]];}
+  for(let i=0;i<BODY;i++){
+    const [x,y]=candidates[i % candidates.length];
+    setDot(i,x+(R()-.5)*1.3,y+(R()-.5)*1.3,0);
+  }
+  let idx=BODY;
+  // Sage visor band placed over the eye line, following the perspective of the portrait.
+  const eyeY=h*0.285, centerX=w*0.515, half=w*0.205;
+  for(let i=0;i<VISOR;i++){
+    const u=R()*2-1, x=centerX+u*half;
+    const arch=eyeY-5*Math.pow(u,2);
+    const y= i < VISOR*0.28 ? arch-4*R() : arch+3+R()*10;
+    setDot(idx++,x,y, i < VISOR*0.55 ? 2 : 3,0.035);
+  }
+  // Small botanical sprig on the upper-right hairline, echoing the Noa page's leaf glint.
+  const sprigX=w*0.69, sprigY=h*0.105;
+  for(let i=0;i<LEAVES;i++){
+    const branch=(i%3)-1, t=R();
+    const x=sprigX+branch*(8+18*t)+(R()-.5)*8;
+    const y=sprigY-20*t+(R()-.5)*8;
+    setDot(idx++,x,y,1,0.055);
+  }
+  // The requested exact 66k point count is maintained, including visor and leaf accents.
+  const WORLD=new Float32Array(TOTAL*3), SHADE=new Float32Array(TOTAL*2);
+  let glintMin=Infinity,glintMax=-Infinity;
+  for(let i=0;i<TOTAL;i++){
+    WORLD[i*3]=P[i*3]*2.8; WORLD[i*3+1]=P[i*3+1]*2.8-0.68; WORLD[i*3+2]=P[i*3+2]*2.8;
+    SHADE[i*2]=0; SHADE[i*2+1]=0.18+TONE[i]*0.12;
+    if(PART[i]!==0){glintMin=Math.min(glintMin,WORLD[i*3]);glintMax=Math.max(glintMax,WORLD[i*3]);}
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(WORLD,3));
+  g.setAttribute('aNormal',new THREE.BufferAttribute(N,3));
+  g.setAttribute('aRand',new THREE.BufferAttribute(RAND,1));
+  g.setAttribute('aPart',new THREE.BufferAttribute(PART,1));
+  g.setAttribute('aShade',new THREE.BufferAttribute(SHADE,2));
+  g.setAttribute('aTone',new THREE.BufferAttribute(TONE,1));
+  return {geometry:g,glintMin,glintMax};
 }
 
 /* ——— state ——— */
@@ -765,6 +562,12 @@ function onPointer(e) {
     if (tt > 0) pointer.hit.copy(o).addScaledVector(d, tt);
   }
 }
+window.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'elisa-level') {
+    const level = Math.max(0, Math.min(1, Number(event.data.level) || 0));
+    lightMat.uniforms.uOn.value = Math.max(lightMat.uniforms.uOn.value, level * 0.55);
+  }
+});
 window.addEventListener('pointermove', onPointer, { passive: true });
 window.addEventListener('pointerdown', onPointer, { passive: true });
 window.addEventListener('pointerout', (e) => { if (!e.relatedTarget) pointer.active = false; });
@@ -848,19 +651,13 @@ async function start() {
   resize();
   setProgress(0);
   try {
-    const buf = await downloadModel((p) => setProgress(p));
-    await new Promise((r) => setTimeout(r, 20));
-
-    const gltf = await parseModel(buf);
-    gltf.scene.updateMatrixWorld(true);
-    let meshNode = null;
-    gltf.scene.traverse((o) => { if (!meshNode && o.isMesh) meshNode = o; });
-    if (!meshNode) throw new Error('no mesh in model');
-    meshNode.updateMatrixWorld(true);
-    const geom = meshNode.geometry.clone().applyMatrix4(meshNode.matrixWorld);
-    if (!geom.attributes.normal) geom.computeVertexNormals();
-
-    const built = buildDots(geom);
+    // Elisa's own transparent cutout and matching depth map are the only portrait sources.
+    // The dot field is built in-browser, so it cannot fall back to a random remote character.
+    setProgress(8 / 100);
+    await new Promise((r) => requestAnimationFrame(r));
+    setProgress(32 / 100);
+    const built = await buildDotsFromPortrait();
+    setProgress(92 / 100);
     glintMin = built.glintMin;
     glintMax = built.glintMax;
 

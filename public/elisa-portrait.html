@@ -1,340 +1,684 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#080b08">
-  <meta name="color-scheme" content="dark">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <title>Elisa — Botanist of Light</title>
-  <style>
-    :root{color-scheme:dark;--bg:#080b08;--ivory:#f4f0df;--sage:#a9c79a;--line:#a9c79a55}
-    *{box-sizing:border-box}
-    html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--bg)!important}
-    body{color:var(--ivory);font-family:Georgia,"Times New Roman",serif}
-    #stage{position:fixed;inset:0;width:100vw;height:100vh;display:block;background:#080b08;min-width:100%;min-height:100%}
-    .grain{position:fixed;inset:-40%;pointer-events:none;opacity:.025;mix-blend-mode:screen;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 1.2s steps(4) infinite}
-    @keyframes grain{0%{transform:translate(0,0)}50%{transform:translate(1%,-1%)}100%{transform:translate(0,0)}}
-    .brand{position:fixed;top:20px;left:28px;z-index:3;color:#a9c79a;font:10px Arial,sans-serif;letter-spacing:.38em;pointer-events:none;text-shadow:0 0 12px #a9c79a55}
-    .brand b{display:block;margin-top:3px;color:#eee8d7;font:25px Georgia,serif;letter-spacing:0}
-    .clock{position:fixed;top:20px;right:28px;z-index:3;min-width:174px;text-align:right;color:#a9c79a;font:9px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.17em;text-shadow:0 0 12px #a9c79a44;pointer-events:none}
-    .clock .time{display:block;color:#f4f0df;font-size:19px;letter-spacing:.12em;font-weight:500}
-    .clock .date{display:block;color:#a9c79a;font-size:9px;letter-spacing:.16em}
-    .clock .status{display:block;color:#71836b;font-size:8px;letter-spacing:.2em;margin-top:3px}
-    .caption{position:fixed;left:4vw;bottom:5vh;z-index:3;color:#e9e2cf;font:13px Arial,sans-serif;pointer-events:none;letter-spacing:.04em}
-    .tag{position:fixed;right:4vw;bottom:5vh;z-index:3;color:#aab99a;font:12px Arial,sans-serif;pointer-events:none;letter-spacing:.05em}
-    .loader{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(8,11,8,.52);transition:opacity .9s ease}
-    .loader.done{opacity:0;pointer-events:none}
-    .ring{width:92px;height:92px;border:1px solid #60705b;border-top-color:#f4f0df;border-radius:50%;display:grid;place-items:center;color:#f4f0df;font:12px ui-monospace,monospace;letter-spacing:.08em;box-shadow:0 0 28px #d9e8c411}
-    #error{display:none;position:fixed;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,540px);padding:18px 20px;border:1px solid #a9c79a66;border-radius:8px;background:#0b100bf2;color:#eee8d7;font:13px/1.5 Arial,sans-serif;text-align:center}
-    #error.show{display:block}
-    @media(max-width:600px){.brand{top:14px;left:16px}.clock{top:14px;right:16px;min-width:130px}.clock .time{font-size:16px}.caption{bottom:20px;left:16px;font-size:11px}.tag{bottom:20px;right:16px;font-size:10px}}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elisa — Botanist of Light</title>
+<meta name="description" content="Elisa, a living point-cloud portrait built from 66,000 dots. Move the light.">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<style>
+@font-face{font-family:"Geist";src:url("https://fonts.gstatic.com/s/geist/v5/gyByhwUxId8gMEwcGFU.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url("https://fonts.gstatic.com/s/geistmono/v6/or3nQ6H-1_WfwkMZI_qYFrcdmg.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Instrument Serif";src:url("https://fonts.gstatic.com/s/instrumentserif/v5/jizBRFtNs2ka5fXjeivQ4LroWlx-6zUTjg.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+
+:root{
+  --color-night:#0f110d;
+  --color-paper:#f0e5c8;
+  --color-dots:#c9d4b8;
+  --color-tech:#7fa8a3;
+  --color-muted:#7f8a6a;
+  --color-surface:#fff;
+  --color-ink:#111;
+  --color-line:#1111111a;
+  --font-sans:"Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono:"Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-serif:"Instrument Serif", Georgia, "Times New Roman", serif;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--color-night)}
+body{font-family:var(--font-sans);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+
+.page{position:fixed;inset:0;overflow:hidden;background:var(--color-night);color:var(--color-paper);cursor:crosshair;touch-action:none}
+.page[data-phase="ready"]{cursor:none}
+
+/* film grain over everything */
+.page::after{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:6;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.7 0 0 0 -0.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  filter:invert(1);opacity:.05;
+}
+
+.stage{position:absolute;inset:0}
+.stage canvas{display:block;width:100%;height:100%}
+
+/* ——— loader ——— */
+.loader{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;transition:opacity .5s .15s}
+.page[data-phase="ready"] .loader{opacity:0}
+.ring{position:absolute;top:50%;left:50%;width:220px;height:220px;transform:translate(-50%,-50%);overflow:visible}
+.ring circle{r:1.6px;fill:color-mix(in srgb,var(--color-paper) 18%,transparent);transition:fill .25s,r .25s}
+.ring circle[data-on]{r:2.2px;fill:var(--color-paper)}
+.counter{position:absolute;top:50%;left:50%;transform:translate(-50%,-60%);font-family:var(--font-mono);font-size:34px;letter-spacing:.02em;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--color-paper)}
+.label{position:absolute;top:50%;left:50%;transform:translate(-50%,26px);font-family:var(--font-mono);font-size:11px;text-transform:uppercase;letter-spacing:.12em;opacity:.5;white-space:nowrap;color:var(--color-paper)}
+
+/* ——— logo ——— */
+.logo{position:absolute;top:20px;left:clamp(20px,4vw,64px);margin:0;font-family:var(--font-serif);font-weight:400;font-size:26px;color:inherit;text-decoration:none;opacity:0;transition:opacity .9s cubic-bezier(.22,1,.36,1)}
+.page[data-phase="ready"] .logo{opacity:.9}
+.page[data-phase="ready"] .logo:hover,
+.page[data-phase="ready"] .logo:focus-visible{opacity:1;text-decoration:underline;text-underline-offset:4px}
+
+/* ——— name, tagline, hint ——— */
+.name,.tagline,.hint{position:absolute;margin:0;opacity:0;transition:opacity .9s cubic-bezier(.22,1,.36,1),transform .9s cubic-bezier(.22,1,.36,1)}
+.name,.tagline{top:50%;font-family:var(--font-sans);font-weight:400;font-size:clamp(17px,1.6vw,24px);letter-spacing:-.01em;transform:translate(0,calc(10px - 50%))}
+.name{left:clamp(20px,4vw,64px);color:var(--color-paper)}
+.tagline{right:clamp(20px,4vw,64px);color:var(--color-muted);transition-delay:.12s}
+.page[data-phase="ready"] .name,
+.page[data-phase="ready"] .tagline{opacity:1;transform:translate(0,-50%)}
+
+.hint{bottom:22px;left:50%;white-space:nowrap;font-family:var(--font-mono);font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--color-paper);transform:translate(-50%,10px);transition-delay:.5s}
+.page[data-phase="ready"] .hint{opacity:.45;transform:translate(-50%,0)}
+
+/* ——— pill ——— */
+.pill{position:fixed;bottom:20px;left:20px;z-index:7;background:var(--color-surface);color:var(--color-ink);font-family:var(--font-mono);font-size:12px;letter-spacing:.04em;padding:8px 12px;border-radius:6px;text-decoration:none;box-shadow:0 0 0 1px var(--color-line),0 10px 24px -12px #0006;opacity:0;animation:pillIn .6s cubic-bezier(.22,1,.36,1) 4s both}
+@keyframes pillIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ——— mobile ——— */
+@media (max-width:700px){
+  .name,.tagline{font-size:16px;top:72px;transform:translate(0,10px)}
+  .page[data-phase="ready"] .name,
+  .page[data-phase="ready"] .tagline{transform:translate(0,0)}
+  .hint{bottom:60px}
+}
+@media (max-width:600px){
+  .pill{padding:6px 9px;font-size:11px;bottom:12px;left:auto;right:12px}
+}
+
+/* ——— reduced motion ——— */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}
+  .pill{opacity:1}
+}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
 </head>
 <body>
-  <canvas id="stage" aria-label="Elisa, a living portrait made from glowing ivory particles"></canvas>
-  <div class="grain"></div>
-  <div class="brand">E · L · I · S · A<b>Elisa.</b></div>
-  <div class="clock" aria-label="Local date and time"><span class="time" id="clockTime">--:--:--</span><span class="date" id="clockDate">LOADING DATE</span><span class="status">ELISA SYSTEM · ONLINE</span></div>
-  <div class="caption">Grows quiet things with AI</div>
-  <div class="tag">A botanist made of light</div>
-  <div class="loader" id="loader"><div class="ring" id="count">0%</div></div>
-  <div id="error" role="alert"></div>
-<script>
-(() => {
-  'use strict';
-  const canvas=document.getElementById('stage');
-  const countEl=document.getElementById('count');
-  const loader=document.getElementById('loader');
-  const errorEl=document.getElementById('error');
-  const clockTime=document.getElementById('clockTime');
-  const clockDate=document.getElementById('clockDate');
-  const DOT_COUNT=66000;
-  const BG=[8/255,11/255,8/255,1];
-  let gl=null,program=null,uniforms=null,particleCount=0,startTime=performance.now();
-  let yaw=0,targetYaw=0,power=0,targetPower=0,buffers=[];
-  let nextBlink=2.5,blinkStart=-1;
-  const pointer={x:0,y:0};
+<main class="page" data-phase="loading">
+  <div class="stage" aria-hidden="true"></div>
 
-  function updateClock(){
-    const now=new Date();
-    clockTime.textContent=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(now);
-    clockDate.textContent=new Intl.DateTimeFormat(undefined,{weekday:'short',day:'2-digit',month:'short',year:'numeric'}).format(now).toUpperCase();
+  <div class="loader" role="progressbar" aria-label="Loading the dots" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <svg class="ring" viewBox="-110 -110 220 220" aria-hidden="true"></svg>
+    <span class="counter">000</span>
+    <span class="label">66,000 dots</span>
+  </div>
+
+  <a class="logo" href="./">Elisa.</a>
+  <h1 class="name">Elisa</h1>
+  <p class="tagline">A botanist made of light</p>
+  <p class="hint">Move the light</p>
+  <a class="pill" href="#" aria-label="How this page was made">How this page was made →</a>
+</main>
+
+<script type="module">
+import * as THREE from 'three';
+
+
+THREE.ColorManagement.enabled = false;
+
+/* ——— constants ——— */
+const PORTRAIT_URL = '/elisa-cutout.png';
+const DEPTH_URL = '/elisa-depth.png';
+const DOT_COUNT = 66000;
+const VISOR_COUNT = 950 + 380 + 140 + 1500 + 140; // top bar, lower edge, ends, lens, arms = 3110
+const VOX = 0.022;
+const W = 0.215;
+const CLEAR = 0.028;
+const TARGET = new THREE.Vector3(0, -0.15, 0);
+const TAN15 = Math.tan(THREE.MathUtils.degToRad(15));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+/* ——— seeded random ——— */
+let seed = 20261118;
+const R = () => {
+  seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+/* ——— DOM ——— */
+const page = document.querySelector('.page');
+const bar = document.querySelector('[role="progressbar"]');
+const counterEl = document.querySelector('.counter');
+const labelEl = document.querySelector('.label');
+const ringSvg = document.querySelector('.ring');
+const stage = document.querySelector('.stage');
+
+const NS = 'http://www.w3.org/2000/svg';
+const RING_N = 96;
+const ringDots = [];
+for (let i = 0; i < RING_N; i++) {
+  const a = (i / RING_N) * Math.PI * 2 - Math.PI / 2;
+  const c = document.createElementNS(NS, 'circle');
+  c.setAttribute('cx', (Math.round(92 * Math.cos(a) * 100) / 100).toString());
+  c.setAttribute('cy', (Math.round(92 * Math.sin(a) * 100) / 100).toString());
+  c.setAttribute('r', '1.6');
+  ringSvg.appendChild(c);
+  ringDots.push(c);
+}
+
+function setProgress(p) {
+  const pct = Math.round(Math.max(0, Math.min(1, p)) * 100);
+  counterEl.textContent = String(pct).padStart(3, '0');
+  bar.setAttribute('aria-valuenow', String(pct));
+  for (let i = 0; i < RING_N; i++) {
+    if (i / RING_N < p) ringDots[i].setAttribute('data-on', '');
+    else ringDots[i].removeAttribute('data-on');
   }
-  updateClock();setInterval(updateClock,1000);
-  function showError(message){errorEl.textContent=message;errorEl.classList.add('show');countEl.textContent='ERROR';console.error('[Elisa portrait]',message)}
-  function compile(type,source){
-    const shader=gl.createShader(type);
-    if(!shader)throw new Error('WebGL could not allocate a shader. Close other graphics-heavy tabs and reload.');
-    gl.shaderSource(shader,source);gl.compileShader(shader);
-    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(shader)||'Unknown shader compile error';gl.deleteShader(shader);throw new Error(msg)}
-    return shader;
+}
+
+/* ——— renderer / scene / camera ——— */
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(dpr);
+renderer.setClearColor(0x0f110d, 1);
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+const raycaster = new THREE.Raycaster();
+
+const uniforms = {
+  uTime: { value: 0 },
+  uAssemble: { value: 0 },
+  uSize: { value: 26 * dpr },
+  uGlint: { value: -9 },
+  uShine: { value: 99 },
+  uHead: { value: new THREE.Vector2(0, 0) },
+  uLight: { value: new THREE.Vector3(-1.4, 1.2, 1.6) },
+  uRingCenter: { value: TARGET.clone() },
+  uRingRadius: { value: 1 },
+  uInk: { value: new THREE.Color('#c9d4b8') },
+  uBlue: { value: new THREE.Color('#7fa8a3') },
+  uCream: { value: new THREE.Color('#f0e5c8') },
+};
+
+const bustVert = `
+uniform float uTime;
+uniform float uAssemble;
+uniform float uSize;
+uniform float uGlint;
+uniform float uShine;
+uniform vec2 uHead;
+uniform vec3 uLight;
+uniform vec3 uRingCenter;
+uniform float uRingRadius;
+attribute vec3 aNormal;
+attribute float aRand;
+attribute float aPart;
+attribute vec2 aShade;
+attribute float aTone;
+varying float vTone;
+varying float vB;
+varying float vA;
+varying float vPart;
+varying float vGlint;
+varying float vShine;
+
+mat3 rotX(float a){ float c = cos(a), s = sin(a); return mat3(1.0,0.0,0.0, 0.0,c,s, 0.0,-s,c); }
+mat3 rotY(float a){ float c = cos(a), s = sin(a); return mat3(c,0.0,-s, 0.0,1.0,0.0, s,0.0,c); }
+
+void main(){
+  // 1. head turn
+  vec3 pivot = vec3(0.0,-1.0,0.0);
+  float head = smoothstep(-1.3,-0.6,position.y);
+  mat3 M = rotY(uHead.x*(0.25+0.75*head)) * rotX(uHead.y*head);
+  vec3 p = M*(position-pivot)+pivot;
+  vec3 n = normalize(M*aNormal);
+  vec3 turned = p;
+
+  // 2. breathing
+  p += n*sin(uTime*1.4+aRand*60.0)*0.006;
+
+  // 3. entrance
+  float r2 = fract(sin(aRand*91.7)*43758.5453);
+  float t = clamp((uAssemble-aRand*0.45)/0.55,0.0,1.0);
+  float e = t<0.5 ? 4.0*t*t*t : 1.0-pow(-2.0*t+2.0,3.0)/2.0;
+  float ang = aRand*6.2831853;
+  float rad = uRingRadius*(1.0+(r2-0.5)*0.06);
+  vec3 start = uRingCenter + vec3(cos(ang),sin(ang),0.0)*rad;
+  vec3 pos = mix(start,p,e);
+  pos += vec3(sin(aRand*40.0+uTime*0.3), cos(aRand*31.0), 0.9+r2*1.4)*sin(e*3.14159265)*0.45;
+
+  // 4. light terms
+  vec3 toL = uLight - pos;
+  float lit = max(dot(n,normalize(toL)),0.0)/(1.0+dot(toL,toL)*0.32);
+  float key = max(dot(n,normalize(vec3(-0.5,0.6,0.7))),0.0);
+  vec3 vn = normalize(mat3(viewMatrix)*n);
+  float facing = vn.z;
+  float rim = pow(1.0-abs(facing),3.0);
+
+  // 5. brightness
+  float b = 0.3+key*0.22+lit*1.5+rim*0.14;
+  b *= mix(0.55,1.0,smoothstep(-0.3,0.25,facing));
+
+  // 6. depth
+  float ridge = aShade.x;
+  float thin = aShade.y;
+  b *= ridge>0.0 ? 1.0+ridge*0.7 : 1.0+ridge*0.5;
+  b += thin*(0.26+key*0.3);
+
+  // 7. parts: 0 bust, 1 leaf, 2 visor frame, 3 lens
+  if(aPart>0.5 && aPart<1.5) b *= 0.9;
+  else if(aPart>1.5 && aPart<2.5) b *= 0.78;
+  else if(aPart>2.5) b *= 0.78*0.7;
+  b *= 0.7+r2*0.5;
+
+  // 8. glint (leaf and visor only, on home x)
+  float gl = aPart>0.5 ? 1.0-smoothstep(0.0,0.09,abs(position.x-uGlint)) : 0.0;
+  b += gl*1.2;
+
+  // 9. shine band
+  float band = turned.y - turned.x*0.5 - uShine;
+  float sh = exp(-band*band*4.0);
+  b += sh*1.3;
+
+  // 10. alpha
+  float a = mix(0.75,1.0,e);
+
+  // 11. size
+  vec4 mv = viewMatrix*vec4(pos,1.0);
+  gl_Position = projectionMatrix*mv;
+  gl_PointSize = uSize*(0.45+r2*r2*1.3)*(1.0+sh*0.6)/max(-mv.z,0.001);
+
+  vB = b; vA = a; vPart = aPart; vGlint = gl; vShine = sh; vTone = aTone;
+}
+`;
+
+const bustFrag = `
+uniform vec3 uInk;
+uniform vec3 uBlue;
+uniform vec3 uCream;
+varying float vB;
+varying float vA;
+varying float vPart;
+varying float vGlint;
+varying float vShine;
+varying float vTone;
+void main(){
+  float d = length(gl_PointCoord-vec2(0.5));
+  if(d>0.5) discard;
+  float g = exp(-16.0*d*d)*vA;
+  vec3 photoTone = mix(vec3(0.23,0.31,0.25), vec3(0.88,0.84,0.72), clamp(vTone,0.0,1.0));
+  vec3 col = mix(uInk, photoTone, 0.72);
+  col = mix(col, uCream, vShine*0.6);
+  if(vPart>2.5) col = mix(col, uBlue, 0.6);
+  col = mix(col, uBlue, vGlint*0.7);
+  gl_FragColor = vec4(col*vB*g, 1.0);
+}
+`;
+
+const lightVert = `
+uniform vec3 uLight;
+uniform float uOn;
+uniform float uDpr;
+void main(){
+  vec4 mv = viewMatrix*vec4(uLight,1.0);
+  gl_Position = projectionMatrix*mv;
+  gl_PointSize = 240.0*uDpr*uOn/max(-mv.z,0.001);
+}
+`;
+const lightFrag = `
+uniform float uOn;
+void main(){
+  float r = 2.0*length(gl_PointCoord-vec2(0.5));
+  if(r>1.0) discard;
+  float core = 1.0-smoothstep(0.08,0.14,r);
+  float glow = exp(-4.0*r)*0.45 + exp(-12.0*r)*0.7;
+  float v = (core+glow)*uOn;
+  gl_FragColor = vec4(vec3(v),1.0);
+}
+`;
+
+const dustVert = `
+uniform float uTime;
+uniform float uOn;
+uniform float uDpr;
+attribute float aRand;
+varying float vDim;
+void main(){
+  vec3 p = position;
+  p.y = mod(p.y+6.0+uTime*(0.03+aRand*0.05),12.0)-6.0;
+  p.x += sin(uTime*0.2+aRand*40.0)*0.15;
+  vec4 mv = viewMatrix*vec4(p,1.0);
+  gl_Position = projectionMatrix*mv;
+  gl_PointSize = 22.0*uDpr*(0.5+aRand)/max(-mv.z,0.001);
+  vDim = (0.1+aRand*0.18)*uOn;
+}
+`;
+const dustFrag = `
+uniform vec3 uInk;
+varying float vDim;
+void main(){
+  float d = length(gl_PointCoord-vec2(0.5));
+  if(d>0.5) discard;
+  gl_FragColor = vec4(uInk*vDim*exp(-16.0*d*d),1.0);
+}
+`;
+
+const bustMat = new THREE.ShaderMaterial({
+  uniforms,
+  vertexShader: bustVert,
+  fragmentShader: bustFrag,
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+});
+
+const lightMat = new THREE.ShaderMaterial({
+  uniforms: { uLight: uniforms.uLight, uOn: { value: 0 }, uDpr: { value: dpr } },
+  vertexShader: lightVert,
+  fragmentShader: lightFrag,
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+});
+
+const dustMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: uniforms.uTime, uOn: { value: 0 }, uDpr: { value: dpr }, uInk: uniforms.uInk },
+  vertexShader: dustVert,
+  fragmentShader: dustFrag,
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+});
+
+/* dust: 900 points */
+{
+  const pos = new Float32Array(900 * 3);
+  const rnd = new Float32Array(900);
+  for (let i = 0; i < 900; i++) {
+    pos[i * 3] = -9 + 18 * R();
+    pos[i * 3 + 1] = -6 + 12 * R();
+    pos[i * 3 + 2] = -6 + 8 * R();
+    rnd[i] = R();
   }
-  function makeProgram(){
-    const vs=`
-      precision mediump float;
-      attribute vec2 aPosition;
-      attribute float aSize;
-      attribute float aHead;
-      attribute float aSeed;
-      attribute float aAlpha;
-      attribute float aDust;
-      attribute float aEye;
-      attribute float aDepth;
-      uniform vec2 uResolution;
-      uniform float uYaw;
-      uniform float uTime;
-      uniform float uPixelRatio;
-      uniform float uGaze;
-      uniform float uBlink;
-      varying float vAlpha;
-      varying float vSeed;
-      varying vec2 vScreen;
-      varying float vDust;
-      void main(){
-        float assemble=smoothstep(0.0,2.6,uTime);
-        float launchAngle=aSeed*6.2831853;
-        vec2 ring=vec2(cos(launchAngle)*0.15,sin(launchAngle)*0.20);
-        vec2 arc=vec2(cos(launchAngle+1.05),sin(launchAngle+1.05))*0.22;
-        if(aDust>0.5){
-          float dy=mod(aPosition.y+uTime*(0.018+aSeed*0.03)+1.0,2.0)-1.0;
-          float dx=aPosition.x+0.025*sin(uTime*0.35+aSeed*6.2831);
-          gl_Position=vec4(dx,dy,0.0,1.0);
-          gl_PointSize=max(1.0,aSize*uPixelRatio*0.9);
-          vAlpha=aAlpha;vSeed=aSeed;vScreen=vec2(dx,dy);vDust=1.0;
-          return;
-        }
-        vDust=0.0;
-        vec2 p=mix(ring+arc*(1.0-assemble),aPosition,assemble);
-        // Eyelids: eye dots fold toward their eye's centre line when blinking.
-        float eyeW=step(0.0001,aEye)*uBlink;
-        p.y=mix(p.y,aEye,eyeW*0.94);
-        // Enlarge the source-photo bust to use more of the full-screen view.
-        // Uniform scaling preserves the original face proportions.
-        p *= 1.20;
-        float pivotY=-0.216;
-        // A gentle autonomous idle sway keeps Elisa visibly alive even when
-        // the pointer is still; pointer movement adds a small look-at response.
-        float idleYaw=sin(uTime*0.52)*0.045 + sin(uTime*0.19)*0.02;
-        float angle=(uYaw+idleYaw)*aHead;
-        float localY=p.y-pivotY;
-        float depth=aDepth+(aSeed-0.5)*0.012;
-        float oldX=p.x;
-        p.x=oldX*cos(angle)+depth*sin(angle);
-        p.y=pivotY+localY+sin(angle)*oldX*0.025;
-        // Very subtle breathing is applied only to the head and shoulders.
-        p.y+=aHead*sin(uTime*1.15+aSeed*0.08)*0.0010;
-        // Eye particles close into a narrow curved eyelid line, then reopen.
-        
-        vec2 clip=vec2(p.x*(uResolution.y/uResolution.x)*1.42,p.y);
-        gl_Position=vec4(clip,0.0,1.0);
-        gl_PointSize=max(1.0,aSize*uPixelRatio);
-        vAlpha=aAlpha;vSeed=aSeed;vScreen=clip;vDust=aDust;
-      }`;
-    const fs=`
-      precision mediump float;
-      varying float vAlpha;
-      varying float vSeed;
-      varying vec2 vScreen;
-      varying float vDust;
-      uniform float uTime;
-      uniform vec2 uPointer;
-      uniform float uPointerPower;
-      void main(){
-        vec2 q=gl_PointCoord-0.5;
-        float d=length(q);
-        if(d>0.5)discard;
-        float core=1.0-smoothstep(0.16,0.39,d);
-        float halo=(1.0-smoothstep(0.24,0.5,d))*0.055;
-        float twinkle=0.88+0.12*sin(uTime*1.25+vSeed*23.0);
-        float cursorLight=1.0+uPointerPower*0.30*(1.0-smoothstep(0.0,0.46,distance(vScreen,uPointer)));
-        float sageGlint=0.94+0.06*pow(max(0.0,sin(uTime*0.42+vSeed*5.0)),18.0);
-        float sweepGate=smoothstep(2.0,2.2,uTime)*(1.0-smoothstep(3.05,3.25,uTime));
-        float sweep=1.0+0.35*exp(-pow((vScreen.x+vScreen.y*0.72-(-0.95+uTime*1.35))/.055,2.0))*sweepGate;
-        vec3 ivory=vec3(0.98,0.98,0.97);
-        float alpha=(core+halo)*vAlpha*twinkle*cursorLight*sageGlint*sweep*0.98;
-        if(vDust>0.5)alpha=(1.0-smoothstep(0.1,0.5,d))*0.30*vAlpha*(0.7+0.3*sin(uTime*1.7+vSeed*31.0));
-        gl_FragColor=vec4(ivory,alpha);
-      }`;
-    const p=gl.createProgram();if(!p)throw new Error('WebGL could not create a shader program.');
-    const v=compile(gl.VERTEX_SHADER,vs),f=compile(gl.FRAGMENT_SHADER,fs);
-    gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p);
-    if(!gl.getProgramParameter(p,gl.LINK_STATUS)){const msg=gl.getProgramInfoLog(p)||'Shader link failed';gl.deleteProgram(p);gl.deleteShader(v);gl.deleteShader(f);throw new Error(msg)}
-    gl.deleteShader(v);gl.deleteShader(f);return p;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('aRand', new THREE.BufferAttribute(rnd, 1));
+  const pts = new THREE.Points(g, dustMat);
+  pts.frustumCulled = false;
+  scene.add(pts);
+}
+
+/* light sprite */
+{
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0]), 3));
+  const pts = new THREE.Points(g, lightMat);
+  pts.frustumCulled = false;
+  scene.add(pts);
+}
+
+
+/* ——— build Elisa's dots from her supplied portrait + depth map ——— */
+async function loadImage(url) {
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = url;
+  await img.decode();
+  return img;
+}
+async function buildDotsFromPortrait() {
+  const [portrait, depthImage] = await Promise.all([loadImage(PORTRAIT_URL), loadImage(DEPTH_URL)]);
+  const w = portrait.naturalWidth, h = portrait.naturalHeight;
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const cx = cv.getContext('2d', {willReadFrequently:true});
+  cx.drawImage(portrait,0,0);
+  const pixels = cx.getImageData(0,0,w,h).data;
+  const dv = document.createElement('canvas'); dv.width = w; dv.height = h;
+  const dx = dv.getContext('2d', {willReadFrequently:true});
+  dx.drawImage(depthImage,0,0,w,h);
+  const depth = dx.getImageData(0,0,w,h).data;
+  const candidates = [];
+  // The cutout alpha is the silhouette mask. Oversample to guarantee an even, stable cloud.
+  for (let y=0; y<h; y+=2) for (let x=0; x<w; x+=2) {
+    const k=(y*w+x)*4;
+    if (pixels[k+3] > 22) candidates.push([x,y]);
   }
-  function resize(){
-    const dpr=Math.min(window.devicePixelRatio||1,1.6),w=Math.max(1,Math.floor(innerWidth*dpr)),h=Math.max(1,Math.floor(innerHeight*dpr));
-    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-    if(gl){gl.viewport(0,0,w,h);if(program&&uniforms){gl.useProgram(program);if(uniforms.uResolution)gl.uniform2f(uniforms.uResolution,innerWidth,innerHeight);if(uniforms.uPixelRatio)gl.uniform1f(uniforms.uPixelRatio,dpr)}}
+  if (candidates.length < 66000) throw new Error('Elisa portrait mask has too few visible pixels');
+  const TOTAL=66000, VISOR=2200, LEAVES=900, BODY=TOTAL-VISOR-LEAVES;
+  const P=new Float32Array(TOTAL*3), N=new Float32Array(TOTAL*3);
+  const PART=new Float32Array(TOTAL), TONE=new Float32Array(TOTAL);
+  const RAND=new Float32Array(TOTAL);
+  const widthWorld=3.65, heightWorld=4.55;
+  const zAt=(x,y)=>{
+    const q=(y*w+x)*4;
+    return (depth[q]/255)*0.72;
+  };
+  const normalAt=(x,y)=>{
+    const xl=Math.max(0,x-3), xr=Math.min(w-1,x+3), yu=Math.max(0,y-3), yd=Math.min(h-1,y+3);
+    const zx=zAt(xl,y)-zAt(xr,y), zy=zAt(yu,y)-zAt(yd,y);
+    const nx=zx*2.1, ny=zy*2.1, nz=1;
+    const l=Math.hypot(nx,ny,nz); return [nx/l,ny/l,nz/l];
+  };
+  const setDot=(i,x,y,part,extraZ=0)=>{
+    const px=Math.max(0,Math.min(w-1,Math.round(x))), py=Math.max(0,Math.min(h-1,Math.round(y)));
+    const k=(py*w+px)*4;
+    const wx=(px/w-.5)*widthWorld;
+    const wy=(.5-py/h)*heightWorld-0.15;
+    const wz=zAt(px,py)+extraZ;
+    P.set([wx/2.8,(wy+0.68)/2.8,wz/2.8],i*3);
+    const nn=normalAt(px,py); N.set(nn,i*3);
+    PART[i]=part;
+    const lum=(0.2126*pixels[k]+0.7152*pixels[k+1]+0.0722*pixels[k+2])/255;
+    // lift dark hair details while retaining eyes, brows, lips and facial contour.
+    TONE[i]=Math.max(0.12,Math.min(1,0.18+lum*0.9));
+    RAND[i]=R();
+  };
+  // Uniformly sample the whole silhouette; reject background and avoid clumping by shuffling.
+  for(let i=candidates.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]];}
+  for(let i=0;i<BODY;i++){
+    const [x,y]=candidates[i % candidates.length];
+    setDot(i,x+(R()-.5)*1.3,y+(R()-.5)*1.3,0);
   }
-  function pointInPolygon(x,y,poly){
-    let inside=false;
-    for(let i=0,j=poly.length-1;i<poly.length;j=i++){
-      const xi=poly[i][0],yi=poly[i][1],xj=poly[j][0],yj=poly[j][1];
-      const cross=((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi+1e-9)+xi);
-      if(cross)inside=!inside;
+  let idx=BODY;
+  // Sage visor band placed over the eye line, following the perspective of the portrait.
+  const eyeY=h*0.285, centerX=w*0.515, half=w*0.205;
+  for(let i=0;i<VISOR;i++){
+    const u=R()*2-1, x=centerX+u*half;
+    const arch=eyeY-5*Math.pow(u,2);
+    const y= i < VISOR*0.28 ? arch-4*R() : arch+3+R()*10;
+    setDot(idx++,x,y, i < VISOR*0.55 ? 2 : 3,0.035);
+  }
+  // Small botanical sprig on the upper-right hairline, echoing the Noa page's leaf glint.
+  const sprigX=w*0.69, sprigY=h*0.105;
+  for(let i=0;i<LEAVES;i++){
+    const branch=(i%3)-1, t=R();
+    const x=sprigX+branch*(8+18*t)+(R()-.5)*8;
+    const y=sprigY-20*t+(R()-.5)*8;
+    setDot(idx++,x,y,1,0.055);
+  }
+  // The requested exact 66k point count is maintained, including visor and leaf accents.
+  const WORLD=new Float32Array(TOTAL*3), SHADE=new Float32Array(TOTAL*2);
+  let glintMin=Infinity,glintMax=-Infinity;
+  for(let i=0;i<TOTAL;i++){
+    WORLD[i*3]=P[i*3]*2.8; WORLD[i*3+1]=P[i*3+1]*2.8-0.68; WORLD[i*3+2]=P[i*3+2]*2.8;
+    SHADE[i*2]=0; SHADE[i*2+1]=0.18+TONE[i]*0.12;
+    if(PART[i]!==0){glintMin=Math.min(glintMin,WORLD[i*3]);glintMax=Math.max(glintMax,WORLD[i*3]);}
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(WORLD,3));
+  g.setAttribute('aNormal',new THREE.BufferAttribute(N,3));
+  g.setAttribute('aRand',new THREE.BufferAttribute(RAND,1));
+  g.setAttribute('aPart',new THREE.BufferAttribute(PART,1));
+  g.setAttribute('aShade',new THREE.BufferAttribute(SHADE,2));
+  g.setAttribute('aTone',new THREE.BufferAttribute(TONE,1));
+  return {geometry:g,glintMin,glintMax};
+}
+
+/* ——— state ——— */
+let running = false;
+let t = 0;
+let readyFired = false;
+let lightOn = 0;
+let dustOn = 0;
+let glintMin = -1, glintMax = 1;
+const head = new THREE.Vector2();
+const headTarget = new THREE.Vector2();
+const lightTarget = new THREE.Vector3();
+const pointer = {
+  active: false,
+  kind: 'mouse',
+  lastT: -99,
+  hit: new THREE.Vector3(0, 0, 2.6),
+  ndc: new THREE.Vector2(0, 0),
+};
+
+function resize() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const aspect = w / h;
+  renderer.setSize(w, h, false);
+  const dist = Math.max(2.35 / TAN15, 1.7 / (TAN15 * aspect));
+  camera.aspect = aspect;
+  camera.position.set(0, -0.15, dist);
+  camera.lookAt(TARGET);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  const worldPerPx = (2 * dist * TAN15) / h;
+  uniforms.uRingRadius.value = 92 * worldPerPx;
+  uniforms.uRingCenter.value.copy(TARGET);
+  uniforms.uSize.value = 26 * dpr;
+}
+window.addEventListener('resize', resize);
+
+function onPointer(e) {
+  pointer.ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  pointer.active = true;
+  pointer.kind = e.pointerType || 'mouse';
+  pointer.lastT = t;
+  raycaster.setFromCamera(pointer.ndc, camera);
+  const o = raycaster.ray.origin;
+  const d = raycaster.ray.direction;
+  if (Math.abs(d.z) > 1e-6) {
+    const tt = (2.6 - o.z) / d.z;
+    if (tt > 0) pointer.hit.copy(o).addScaledVector(d, tt);
+  }
+}
+window.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'elisa-level') {
+    const level = Math.max(0, Math.min(1, Number(event.data.level) || 0));
+    lightMat.uniforms.uOn.value = Math.max(lightMat.uniforms.uOn.value, level * 0.55);
+  }
+});
+window.addEventListener('pointermove', onPointer, { passive: true });
+window.addEventListener('pointerdown', onPointer, { passive: true });
+window.addEventListener('pointerout', (e) => { if (!e.relatedTarget) pointer.active = false; });
+
+/* ——— frame loop ——— */
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+
+  if (running) {
+    t += dt;
+    const ease = (rate) => 1 - Math.exp(-dt * rate);
+    const assemble = reduced ? 1 : Math.min(1, t / 2.6);
+
+    if (pointer.kind === 'touch' && t - pointer.lastT > 1.5) pointer.active = false;
+
+    // light and head targets
+    let lt;
+    if (pointer.active) {
+      lt = pointer.hit;
+      headTarget.set(0.5 * pointer.ndc.x, 0.18 * pointer.ndc.y);
+    } else {
+      lt = lightTarget.set(1.9 * Math.sin(0.45 * t), 0.5 + 0.8 * Math.cos(0.33 * t), 2.6);
+      headTarget.set(0.35 * Math.sin(0.45 * t), 0.12 * Math.cos(0.33 * t));
     }
-    return inside;
-  }
-  // Silhouette masks are fitted to the supplied 736x1308 Elisa portrait.
-  // The mask follows the hair/head and shoulders instead of sampling a generic oval.
-  const HEAD_MASK=[[.36,.025],[.48,.012],[.60,.026],[.72,.075],[.82,.15],[.89,.25],[.92,.36],[.89,.46],[.83,.54],[.78,.59],[.73,.635],[.67,.665],[.34,.665],[.28,.635],[.22,.59],[.16,.53],[.10,.44],[.085,.33],[.12,.22],[.20,.12],[.29,.055]];
-  const BODY_MASK=[[.29,.565],[.71,.565],[.76,.615],[.84,.65],[.94,.70],[.99,.77],[.995,.99],[.005,.99],[.01,.79],[.055,.735],[.15,.685],[.24,.635]];
-  function insidePortrait(nx,ny){
-    return pointInPolygon(nx,ny,HEAD_MASK)||pointInPolygon(nx,ny,BODY_MASK);
-  }
-  // No synthetic face, visor, or random oval is layered over the source.
-  // Every portrait particle below is sampled from the user's actual photograph.
-  function bindAttribute(name,data,size){
-    const buffer=gl.createBuffer();if(!buffer)throw new Error('WebGL could not allocate particle memory.');buffers.push(buffer);
-    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
-    const loc=gl.getAttribLocation(program,name);if(loc<0)throw new Error('Required shader attribute missing: '+name);
-    gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,0,0);
-  }
-  const BAYER4=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/16);
-  function sampleCandidates(image){
-    const off=document.createElement('canvas');
-    const targetH=1308,scale=Math.min(1,targetH/image.naturalHeight);
-    const w=Math.max(1,Math.round(image.naturalWidth*scale)),h=Math.max(1,Math.round(image.naturalHeight*scale));
-    off.width=w;off.height=h;
-    const ctx=off.getContext('2d',{willReadFrequently:true});
-    if(!ctx)throw new Error('Could not prepare the uploaded Elisa reference image.');
-    ctx.drawImage(image,0,0,w,h);
-    const px=ctx.getImageData(0,0,w,h).data;
-    const L=new Float32Array(w*h);
-    for(let i=0;i<w*h;i++){const k=i*4;L[i]=(.2126*px[k]+.7152*px[k+1]+.0722*px[k+2])/255}
-    const candidates=[];let totalWeight=0;
-    // The photo is its own mask: flat near-white background (and plain white
-    // fabric) is dropped, while hair, features, lines and texture keep dots.
-    for(let y=3;y<h-3;y+=2){
-      for(let x=3;x<w-3;x+=2){
-        const i=y*w+x,lum=L[i];
-        const edge=Math.min(1,(Math.abs(L[i+1]-L[i-1])+Math.abs(L[i+w]-L[i-w]))*2.5);
-        const fx0=(x/w-.55)/.22,fy0=(y/h-.38)/.25;
-        if(lum>0.9&&edge<0.08&&fx0*fx0+fy0*fy0>=1)continue;
-        // Brightness drives density (skin and fabric go solid white); edges
-        // keep the hair, eyes, brows and lips readable against the dark side.
-        const fx=(x/w-.55)/.22,fy=(y/h-.38)/.25;const inFace=fx*fx+fy*fy<1;
-        const weight=inFace
-          ? Math.min(3.0,.16+Math.pow(lum,1.1)*1.5+edge*1.4)
-          : Math.min(3.0,.08+Math.pow(lum,1.3)*1.0+edge*.45);
-        totalWeight+=weight;
-        const t=BAYER4[((y>>1)&3)*4+((x>>1)&3)];
-        candidates.push({nx:x/w,ny:y/h,lum,edge,local:0,weight,t,cumulative:totalWeight});
+    const lightRate = 5;
+    const headRate = pointer.active ? 3 : 1.5;
+
+    const L = uniforms.uLight.value;
+    if (reduced) {
+      L.copy(lt);
+      lightOn = 1;
+      dustOn = 1;
+    } else {
+      L.lerp(lt, ease(lightRate));
+      head.lerp(headTarget, ease(headRate));
+      lightOn += (Math.min(1, 1.6 * assemble) - lightOn) * ease(4);
+      dustOn += (1 - dustOn) * ease(0.8);
+    }
+    uniforms.uHead.value.set(head.x, -head.y);
+
+    // shine and glint
+    let shine = 99;
+    let glint = -9;
+    if (!reduced) {
+      if (t >= 2.34 && t <= 4.54) {
+        const s = (t - 2.34) / 2.2;
+        shine = 2.8 - (1 - (1 - s) ** 2) * 7.4;
+      }
+      if (t >= 4.6) {
+        const c = (t - 4.6) % 4.2;
+        if (c < 0.9) {
+          const u = c / 0.9;
+          const from = glintMin - 0.15;
+          const to = glintMax + 0.15;
+          glint = from + (to - from) * u;
+        }
       }
     }
-    if(candidates.length<20000||totalWeight<=0)throw new Error('The portrait mask did not contain enough source pixels.');
-    return {candidates,totalWeight};
-  }
-  function buildParticles(image){
-    const pool=sampleCandidates(image),points=[];
-    const targetCount=DOT_COUNT;
-    // Independent weighted sampling: each candidate pixel is kept with a
-    // probability proportional to its weight. This avoids the row-by-row
-    // density bands that systematic sampling over a row-major list creates.
-    // Solve for the scale k so the expected kept count matches targetCount,
-    // accounting for the probability cap at 1.
-    let lo=0,hi=targetCount/Math.max(1e-6,pool.totalWeight)*4;
-    for(let it=0;it<40;it++){
-      const mid=(lo+hi)/2;let expected=0;
-      for(const c of pool.candidates)expected+=Math.min(1,c.weight*mid);
-      if(expected<targetCount)lo=mid;else hi=mid;
+
+    uniforms.uTime.value = reduced ? 0 : t;
+    uniforms.uAssemble.value = assemble;
+    uniforms.uShine.value = shine;
+    uniforms.uGlint.value = glint;
+    lightMat.uniforms.uOn.value = lightOn;
+    dustMat.uniforms.uOn.value = dustOn;
+
+    if (!readyFired && assemble > 0.55) {
+      readyFired = true;
+      page.dataset.phase = 'ready';
     }
-    const k=(lo+hi)/2;
-    const picked=[];
-    for(const c of pool.candidates){if(Math.random()<Math.min(1,c.weight*k))picked.push(c)}
-    if(picked.length<targetCount*0.9)throw new Error('Portrait sampling produced too few particles.');
-    // Keep the portrait at the requested exact budget while retaining the
-    // weighted photo sampling above. The correction is normally only a tiny
-    // fraction of the total and prevents device-to-device count drift.
-    if(picked.length>targetCount){
-      for(let i=picked.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[picked[i],picked[j]]=[picked[j],picked[i]]}
-      picked.length=targetCount;
-    }else if(picked.length<targetCount){
-      const selected=new Set(picked);
-      const remaining=pool.candidates.filter(c=>!selected.has(c));
-      while(picked.length<targetCount&&remaining.length){const j=Math.floor(Math.random()*remaining.length);picked.push(remaining[j]);remaining[j]=remaining[remaining.length-1];remaining.pop()}
-    }
-    for(let i=0;i<picked.length;i++){
-      const c=picked[i];
-      const nx=c.nx+(Math.random()-.5)*.0026,ny=c.ny+(Math.random()-.5)*.0016;
-      const x=(nx-.5)*1.08,y=.78-ny*1.55;
-      const hs=Math.min(1,Math.max(0,(ny-.60)/.10));const head=1-hs*hs*(3-2*hs);
-      const fdx=(nx-.55)/.2,fdy=(ny-.4)/.27;const dome=Math.sqrt(Math.max(0,1-fdx*fdx-fdy*fdy));
-      const detail=Math.min(1,c.edge*.70+c.local*.50);
-      // Clean white dots: bright, dense, and steady (no per-dot flicker).
-      let alpha=.72+c.lum*.28;
-      alpha=Math.max(.35,Math.min(1.0,alpha+detail*.12));
-      const size=2.5+detail*.45+Math.random()*.15;
-      const depth=dome*.35-.12;
-      const inL=((nx-.458)/.05)**2+((ny-.324)/.03)**2<1, inR=((nx-.608)/.045)**2+((ny-.288)/.026)**2<1;
-      const eye=inL?(.78-.324*1.55):inR?(.78-.288*1.55):0;
-      points.push({x,y,size,alpha,head,seed:Math.random(),dust:0,eye,depth});
-      if(i%5500===0)countEl.textContent=Math.min(94,Math.round(40+i/picked.length*54))+'%';
-    }
-    // Sparse atmospheric dust lives outside the portrait silhouette only.
-    for(let i=0;i<260;i++)points.push({x:(Math.random()-.5)*1.9,y:(Math.random()-.5)*1.9,size:1.6+Math.random()*1.6,alpha:.5+Math.random()*.5,head:0,seed:Math.random(),dust:1,eye:0,depth:0});
-    particleCount=points.length;
-    const pos=new Float32Array(particleCount*2),sizes=new Float32Array(particleCount),heads=new Float32Array(particleCount),seeds=new Float32Array(particleCount),alphas=new Float32Array(particleCount),dust=new Float32Array(particleCount),eyes=new Float32Array(particleCount),depths=new Float32Array(particleCount);
-    for(let i=0;i<particleCount;i++){const p=points[i];pos[i*2]=p.x;pos[i*2+1]=p.y;sizes[i]=p.size;heads[i]=p.head;seeds[i]=p.seed;alphas[i]=p.alpha;dust[i]=p.dust;eyes[i]=p.eye||0;depths[i]=p.depth||0}
-    bindAttribute('aPosition',pos,2);bindAttribute('aSize',sizes,1);bindAttribute('aHead',heads,1);bindAttribute('aSeed',seeds,1);bindAttribute('aAlpha',alphas,1);bindAttribute('aDust',dust,1);bindAttribute('aDepth',depths,1);bindAttribute('aEye',eyes,1);
   }
-  function loadReference(){
-    return new Promise((resolve,reject)=>{
-      const xhr=new XMLHttpRequest();xhr.open('GET','/elisa-reference.jpg?v=17',true);xhr.responseType='blob';
-      xhr.onprogress=e=>{if(e.lengthComputable)countEl.textContent=Math.min(35,Math.round(e.loaded/e.total*35))+'%'};
-      xhr.onerror=()=>reject(new Error('Could not download /elisa-reference.jpg. Confirm the file exists in the public folder.'));
-      xhr.onload=()=>{
-        if(xhr.status<200||xhr.status>=300){reject(new Error('Reference image request failed with HTTP '+xhr.status+'.'));return}
-        const url=URL.createObjectURL(xhr.response),image=new Image();
-        image.onload=()=>{URL.revokeObjectURL(url);resolve(image)};
-        image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('The Elisa reference image could not be decoded.'))};
-        image.src=url;
-      };
-      xhr.send();
-    });
+
+  renderer.render(scene, camera);
+}
+
+/* ——— start ——— */
+async function start() {
+  resize();
+  setProgress(0);
+  try {
+    // Elisa's own transparent cutout and matching depth map are the only portrait sources.
+    // The dot field is built in-browser, so it cannot fall back to a random remote character.
+    setProgress(8 / 100);
+    await new Promise((r) => requestAnimationFrame(r));
+    setProgress(32 / 100);
+    const built = await buildDotsFromPortrait();
+    setProgress(92 / 100);
+    glintMin = built.glintMin;
+    glintMax = built.glintMax;
+
+    const points = new THREE.Points(built.geometry, bustMat);
+    points.frustumCulled = false;
+    scene.add(points);
+
+    setProgress(1);
+    if (!reduced) await new Promise((r) => setTimeout(r, 380));
+
+    last = performance.now();
+    running = true;
+  } catch (err) {
+    console.error(err);
+    counterEl.textContent = 'Could not load';
+    labelEl.textContent = 'Refresh to try again';
   }
-  function render(now){
-    if(!gl||!program)return;
-    const t=(now-startTime)/1000;yaw+=(targetYaw-yaw)*.035;power+=(targetPower-power)*.04;
-    let blink=0;
-    if(blinkStart<0&&t>nextBlink)blinkStart=t;
-    if(blinkStart>=0){const k=(t-blinkStart)/0.24;if(k>=1){blinkStart=-1;nextBlink=t+3+Math.random()*3}else blink=Math.sin(Math.PI*k)}
-    gl.clearColor(BG[0],BG[1],BG[2],BG[3]);gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.useProgram(program);
-    if(uniforms.uYaw)gl.uniform1f(uniforms.uYaw,yaw);
-    if(uniforms.uTime)gl.uniform1f(uniforms.uTime,t);
-    if(uniforms.uPointer)gl.uniform2f(uniforms.uPointer,pointer.x,pointer.y);
-    if(uniforms.uPointerPower)gl.uniform1f(uniforms.uPointerPower,power);
-    if(uniforms.uGaze)gl.uniform1f(uniforms.uGaze,pointer.x*.42);
-    if(uniforms.uBlink)gl.uniform1f(uniforms.uBlink,blink);
-    gl.drawArrays(gl.POINTS,0,particleCount);
-    requestAnimationFrame(render);
-  }
-  async function init(){
-    gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'high-performance'})||canvas.getContext('experimental-webgl');
-    if(!gl)throw new Error('WebGL is unavailable. Enable hardware acceleration in Chrome and reload.');
-    program=makeProgram();gl.useProgram(program);
-    uniforms={uResolution:gl.getUniformLocation(program,'uResolution'),uPixelRatio:gl.getUniformLocation(program,'uPixelRatio'),uYaw:gl.getUniformLocation(program,'uYaw'),uTime:gl.getUniformLocation(program,'uTime'),uPointer:gl.getUniformLocation(program,'uPointer'),uPointerPower:gl.getUniformLocation(program,'uPointerPower'),uGaze:gl.getUniformLocation(program,'uGaze'),uBlink:gl.getUniformLocation(program,'uBlink')};
-    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);resize();
-    const image=await loadReference();countEl.textContent='38%';
-    await new Promise(resolve=>requestAnimationFrame(resolve));
-    buildParticles(image);resize();countEl.textContent='100%';startTime=performance.now();
-    setTimeout(()=>loader.classList.add('done'),2850);
-    console.info('Elisa portrait ready:',particleCount,'structured photo-sampled ivory particles; face source: /elisa-reference.jpg');
-    requestAnimationFrame(render);
-  }
-  window.addEventListener('resize',resize,{passive:true});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&gl&&program)resize()});
-  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();showError('Graphics context paused. Reload this page to restart Elisa’s live particles.')},{passive:false});
-  window.addEventListener('pointermove',e=>{
-    const nx=e.clientX/innerWidth*2-1,ny=1-e.clientY/innerHeight*2;
-    pointer.x=nx;pointer.y=ny;targetYaw=Math.max(-.07,Math.min(.07,nx*.07));targetPower=1;
-  },{passive:true});
-  window.addEventListener('pointerleave',()=>{targetYaw=0;targetPower=0});
-  window.addEventListener('message',e=>{if(e.data&&e.data.type==='elisa-level')targetPower=Math.max(0,Math.min(1,Number(e.data.level)||0))});
-  try{init().catch(err=>showError(err&&err.message?err.message:'Elisa could not start.'))}catch(err){showError(err.message||'Elisa could not start.')}
-})();
+}
+
+requestAnimationFrame(frame);
+start();
 </script>
 </body>
 </html>
