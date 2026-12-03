@@ -76,3 +76,15 @@ Based on the Windows browser screenshot, the particle cloud had visible gaps ove
 - Removed the erroneous vertical fade that suppressed the lower part of the portrait. The transparent matte now defines the natural lower silhouette; the existing left-edge fade remains subtle.
 
 The JavaScript syntax check passes after these changes. Real-browser WebGL rendering and visual calibration still require a Windows Chrome/Edge test because this environment cannot initialize a GPU context.
+
+
+## Particle coverage refinement (2026-12-03)
+
+- Raised the particle budget from 52,000 to 120,000. This is a quality target, not an unlimited value; actual smoothness depends on the user's GPU.
+- Replaced vertical-band random sampling with 40px spatial tiles. Each occupied tile receives a quota based on its alpha coverage and a regional weight, preventing sparse crown/shoulder zones from being starved.
+- Increased sampling weight for the crown and lower neck/shoulder region.
+- Reduced sampling and opacity over the central face so the eyes, nose and lips remain readable.
+- Reduced point size and particle drift to reduce facial shimmer.
+- Particle RGB continues to come directly from the original matte pixels without synthetic tinting.
+
+Validation boundary: JavaScript syntax and ZIP integrity can be checked offline. Actual WebGL rendering, eye tracking, and visual particle balance require a browser/GPU run on the target Windows machine. The supplied portrait is a single flattened image; true phoneme-accurate lip articulation requires a mouth rig or segmented upper/lower lip and mouth-interior assets, which are not present in the archive.

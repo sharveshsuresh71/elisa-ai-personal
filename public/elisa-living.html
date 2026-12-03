@@ -71,7 +71,7 @@
   const ASSETS = { matte:'elisa-matte.png', depth:'elisa-depth.png', hair:'elisa-hair.png' };
   // The supplied matte/depth pair is 1200×1308; hair is resampled to this UV canvas.
   const IMG_W = 1200, IMG_H = 1308;
-  const PARTICLES = 52000, DUST = 220;
+  const PARTICLES = 120000, DUST = 220;
   const GRID_X = 166, GRID_Y = 180;
   const Z_SCALE = 95, Z_BASE = 0.30;                 // depth map → pixels of relief
   const BG = [10/255, 14/255, 11/255];
@@ -187,13 +187,13 @@
       float e = clamp((uReveal - r*0.45)/0.55, 0.0, 1.0);   // assemble on first load
 
       vec3 off = vec3(0.0);
-      off.x += amp * 1.7 * sin(uTime*0.7 + r*40.0);
-      off.y += amp * 1.7 * cos(uTime*0.6 + r*23.0);
-      off.z += amp * 9.0 * sin(uTime*0.9 + r*31.0);                 // floats in depth
+      off.x += amp * 0.28 * sin(uTime*0.7 + r*40.0);
+      off.y += amp * 0.28 * cos(uTime*0.6 + r*23.0);
+      off.z += amp * 2.0 * sin(uTime*0.9 + r*31.0);                 // floats in depth
       // the voice ripples out of the mouth through the cloud
       float dm = length(aP.xy - MOUTH);
       off.z += hw * uLvl * 13.0 * sin(dm/34.0 - uTime*10.0) * exp(-dm/300.0);
-      off.xy += hw * uLvl * 2.2 * vec2(sin(r*50.0+uTime*6.0), cos(r*37.0+uTime*5.0));
+      off.xy += hw * uLvl * 0.22 * vec2(sin(r*50.0+uTime*6.0), cos(r*37.0+uTime*5.0));
       // assemble: scattered → home
       float ang = r*6.2831853*7.0;
       off.xy += (1.0 - e) * vec2(cos(ang), sin(ang)) * (180.0 + 260.0*fract(r*13.7));
@@ -206,7 +206,7 @@
       // whitening or sweep tint: this prevents the particle cloud changing colour.
       vC = aC;
       float edge = smoothstep(8.0, 64.0, aP.x);
-      vA = e * edge * aQ.z * (0.38 + 0.12*sin(uTime*1.3 + r*60.0));
+      vA = e * edge * aQ.z * (0.30 + 0.06*sin(uTime*1.3 + r*60.0));
     }`;
 
   const FS_PART = `
@@ -479,43 +479,61 @@
     meshBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
     meshIdx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshIdx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
 
-    // particles: sampled from the cut-out, densest on the head, each keeps its real colour
+    // Coverage-driven particle sampler.
+    // A tile grid guarantees that every opaque region (including crown and
+    // lower shoulders) receives particles. Facial-feature tiles are deliberately
+    // lighter so the eyes, nose and lips remain readable above the particle field.
     const parts = new Float32Array(PARTICLES*10);
-    // Build five vertical candidate bands from the actual alpha silhouette. This
-    // guarantees coverage over the crown, face, neck and lower shoulders instead
-    // of letting one global random sampler leave visible holes in sparse regions.
-    const bands = [[0,300],[300,600],[600,850],[850,1100],[1100,IMG_H]];
-    const candidates = bands.map(([y0,y1]) => {
-      const list = [];
-      for (let y=y0; y<y1; y++) for (let x=0; x<IMG_W; x++) {
-        const o = (y*IMG_W+x)*4;
-        if (pm[o+3] >= 64) list.push(y*IMG_W+x);
-      }
-      return list;
+    const TILE = 40, COLS = Math.ceil(IMG_W/TILE), ROWS = Math.ceil(IMG_H/TILE);
+    const buckets = Array.from({length: COLS*ROWS}, () => []);
+    for (let y=0; y<IMG_H; y++) for (let x=0; x<IMG_W; x++) {
+      const o = (y*IMG_W+x)*4;
+      if (pm[o+3] < 48) continue;
+      const tile = Math.floor(y/TILE)*COLS + Math.floor(x/TILE);
+      buckets[tile].push(y*IMG_W+x);
+    }
+    const weights = buckets.map((list, tile) => {
+      if (!list.length) return 0;
+      const tx = (tile % COLS + 0.5)*TILE;
+      const ty = (Math.floor(tile/COLS) + 0.5)*TILE;
+      const face = Math.pow((tx-665)/185, 2) + Math.pow((ty-475)/205, 2);
+      let region = 1.0;
+      if (ty < 330) region = 1.65;              // crown and upper hair
+      else if (ty > 820) region = 1.45;         // neck, garment and shoulders
+      if (face < 1.0) region = 0.20;            // protect eyes, nose and lips
+      else if (face < 1.55) region *= 0.62;     // soften the facial perimeter
+      return list.length * region;
     });
-    const totalCandidates = candidates.reduce((sum, list) => sum+list.length, 0);
-    if (!totalCandidates) throw new Error('The portrait matte contains no usable opaque pixels.');
+    const totalWeight = weights.reduce((a,b)=>a+b,0);
+    if (!totalWeight) throw new Error('The portrait matte contains no usable opaque pixels.');
+    const quotas = weights.map(w => Math.floor(PARTICLES*w/totalWeight));
+    let assigned = quotas.reduce((a,b)=>a+b,0);
+    // Distribute rounding remainder to the most populated visible tiles.
+    const order = weights.map((w,i)=>i).sort((a,b)=>weights[b]-weights[a]);
+    for (let i=0; assigned<PARTICLES; i++,assigned++) quotas[order[i%order.length]]++;
     let n = 0;
-    const quotas = candidates.map(list => Math.floor(PARTICLES * list.length / totalCandidates));
-    quotas[quotas.length-1] += PARTICLES - quotas.reduce((a,b)=>a+b,0);
-    for (let band=0; band<candidates.length; band++) {
-      const list = candidates[band], quota = quotas[band];
+    for (let tile=0; tile<buckets.length; tile++) {
+      const list = buckets[tile], quota = quotas[tile];
+      if (!list.length || !quota) continue;
       for (let j=0; j<quota; j++) {
         const index = list[(Math.random()*list.length)|0];
         const x = index % IMG_W, y = (index / IMG_W)|0, o = index*4, q = n*10;
         const alpha = pm[o+3]/255;
+        const face = Math.pow((x-665)/185, 2) + Math.pow((y-475)/205, 2);
+        const featureProtection = face < 1.0 ? 0.16 : (face < 1.55 ? 0.48 : 1.0);
         parts[q] = x + Math.random(); parts[q+1] = y + Math.random();
         parts[q+2] = relief(x,y); parts[q+3] = Math.random();
-        parts[q+4] = ph[o]/255; parts[q+5] = 2.5 + Math.random()*2.8;
-        parts[q+6] = alpha;
-        // Use the exact unmodified portrait RGB so particles and photo cannot
-        // drift into separate skin/hair/cloth colour treatments.
+        parts[q+4] = ph[o]/255;
+        parts[q+5] = 1.35 + Math.random()*1.65; // finer points reduce visual grit
+        parts[q+6] = alpha * featureProtection;
+        // Exact source RGB; no tint, hue shift, or synthetic skin colour.
         parts[q+7] = pm[o]/255;
         parts[q+8] = pm[o+1]/255;
         parts[q+9] = pm[o+2]/255;
         n++;
       }
     }
+    if (n !== PARTICLES) throw new Error('Particle allocation mismatch: ' + n + '/' + PARTICLES);
     partBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, partBuf); gl.bufferData(gl.ARRAY_BUFFER, parts, gl.STATIC_DRAW);
 
     const dust = new Float32Array(DUST*4); for (let i = 0; i < dust.length; i++) dust[i] = Math.random();
