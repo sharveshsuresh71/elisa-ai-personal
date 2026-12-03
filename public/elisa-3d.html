@@ -89,6 +89,7 @@
     uniform float uTime;
     uniform float uYaw;
     uniform float uPitch;
+    uniform float uRoll;
     uniform float uAspect;
     uniform float uReveal;
     uniform float uDepthScale;
@@ -115,10 +116,15 @@
       v=vec3(v.x*cy+v.z*sy,v.y,-v.x*sy+v.z*cy);
       float cp=cos(uPitch),sp=sin(uPitch);
       v=vec3(v.x,v.y*cp-v.z*sp,v.y*sp+v.z*cp);
+      float cr=cos(uRoll),sr=sin(uRoll);
+      v=vec3(v.x*cr-v.y*sr,v.x*sr+v.y*cr,v.z);
       pos=mix(pos,v+pivot,wh);
 
       // Breathing: the chest rises and falls.
-      pos.y+=0.006*sin(uTime*1.05)*wc;
+      float breath=sin(uTime*1.05);
+      pos.y+=0.012*breath*wc;
+      pos.y+=0.004*breath*wh;
+      pos.x+=0.006*sin(uTime*0.4+1.0)*wc;
 
       // Hair: strands drift at the sides; the ends move most.
       float hw=texture2D(uHair,uv).r;
@@ -262,8 +268,9 @@
     if(blinkStart>=0){const k=(t-blinkStart)/0.32;if(k>=1){blinkStart=-1;nextBlink=t+3+Math.random()*3}else blink=Math.sin(Math.PI*k)}
 
     // Head turns gently on its own and a little more toward the cursor.
-    const yaw=0.07*Math.sin(t*0.45)+0.03*Math.sin(t*1.1)+pointerX*0.16;
+    const yaw=0.07*Math.sin(t*0.45)+0.03*Math.sin(t*1.1)+pointerX*0.2;
     const pitch=0.025*Math.sin(t*0.37)-pointerY*0.05;
+    const roll=0.02*Math.sin(t*0.5+0.7)+0.008*Math.sin(t*1.3);
     const light=[pointerX*0.6-0.2,0.45-pointerY*0.4];
 
     gl.viewport(0,0,canvas.width,canvas.height);
@@ -283,7 +290,7 @@
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,texHair);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,texDepth);
     gl.uniform1i(loc.uTex,0); gl.uniform1i(loc.uHair,1); gl.uniform1i(loc.uDepth,2);
-    gl.uniform1f(loc.uTime,t); gl.uniform1f(loc.uYaw,yaw); gl.uniform1f(loc.uPitch,pitch);
+    gl.uniform1f(loc.uTime,t); gl.uniform1f(loc.uYaw,yaw); gl.uniform1f(loc.uPitch,pitch); gl.uniform1f(loc.uRoll,roll);
     gl.uniform1f(loc.uAspect,aspect); gl.uniform1f(loc.uReveal,reveal); gl.uniform1f(loc.uSweep,sweep);
     gl.uniform1f(loc.uDepthScale,DEPTH_SCALE); gl.uniform1f(loc.uBlink,blink);
     gl.uniform2f(loc.uFit,fit[0],fit[1]);
@@ -306,7 +313,7 @@
     prog=makeProgram();
     const names=['aGrid'];
     for(const n of names)loc[n]=gl.getAttribLocation(prog,n);
-    for(const n of ['uTex','uHair','uDepth','uTime','uYaw','uPitch','uAspect','uReveal','uSweep','uDepthScale','uBlink','uFit','uNeck','uHeadY','uChestY','uLight','uSize','uEyeL','uEyeR'])
+    for(const n of ['uTex','uHair','uDepth','uTime','uYaw','uPitch','uRoll','uAspect','uReveal','uSweep','uDepthScale','uBlink','uFit','uNeck','uHeadY','uChestY','uLight','uSize','uEyeL','uEyeR'])
       loc[n]=gl.getUniformLocation(prog,n);
     buildGrid();
     countEl.textContent='20%';
