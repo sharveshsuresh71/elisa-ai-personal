@@ -1,0 +1,10 @@
+Elisa particle portrait update
+
+- Switched the particle ink to a clean neutral white while preserving luminance contrast for facial features.
+- Increased the face sampling share from 46% to 58% of the 66,000-point cloud for clearer eyes, nose, lips and facial contours.
+- Reduced point size slightly for a denser, cleaner particle finish.
+- Corrected the soft particle sprite falloff for cleaner dot edges.
+- Head/hair rotation is now gated to the head region around a neck-base pivot; neck, shoulders and torso no longer receive the previous 25% body rotation.
+- Idle and voice-reactive motion are gated to the head/face region; jaw response remains localized to the lower face.
+
+Note: This is a public-assets package based on the uploaded public.zip, not the full application repository. Browser rendering has not been visually tested in this environment.
