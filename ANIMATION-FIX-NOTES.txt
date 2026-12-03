@@ -1,0 +1,21 @@
+ELISA ANIMATION FIX — 2026-12-03
+
+Changes:
+- Increased portrait particle point size from 9.5 to 12 CSS/device-scaled units.
+- Lifted shader midtone brightness and softened the particle edge falloff.
+- Applied a gentler gamma curve to preserve facial detail in dark hair and skin.
+- Preserved the existing head-only rotation mask and voice-reactive lower-face/jaw response.
+- Bumped the iframe URL version to v=24 to bypass stale browser cache.
+
+Run from the project root:
+  npm install
+  npm run dev
+
+For production:
+  npm run build
+  npm start
+
+Copy .env.example to .env and fill in your own LiveKit values. Never commit .env.
+The LiveKit agent has its own agent/.env.example; copy it to agent/.env and fill in the
+provider keys. The returned ZIP intentionally does not contain private credentials or
+node_modules.
