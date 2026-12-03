@@ -187,7 +187,7 @@ const raycaster = new THREE.Raycaster();
 const uniforms = {
   uTime: { value: 0 },
   uAssemble: { value: 0 },
-  uSize: { value: 48 * dpr },
+  uSize: { value: 17 * dpr },
   uGlint: { value: -9 },
   uShine: { value: 99 },
   uHead: { value: new THREE.Vector2(0, 0) },
@@ -214,7 +214,9 @@ attribute float aRand;
 attribute float aPart;
 attribute vec2 aShade;
 attribute float aTone;
+attribute vec3 aColor;
 varying float vTone;
+varying vec3 vColor;
 varying float vB;
 varying float vA;
 varying float vPart;
@@ -285,9 +287,9 @@ void main(){
   // 11. size
   vec4 mv = viewMatrix*vec4(pos,1.0);
   gl_Position = projectionMatrix*mv;
-  gl_PointSize = uSize*(0.72+r2*r2*0.95)*(1.0+sh*0.45)/max(-mv.z,0.001);
+  gl_PointSize = uSize*(0.78+r2*r2*0.28)*(1.0+sh*0.12)/max(-mv.z,0.001);
 
-  vB = b; vA = a; vPart = aPart; vGlint = gl; vShine = sh; vTone = aTone;
+  vB = clamp(b,0.55,1.18); vA = a; vPart = aPart; vGlint = gl; vShine = sh; vTone = aTone; vColor = aColor;
 }
 `;
 
@@ -301,17 +303,22 @@ varying float vPart;
 varying float vGlint;
 varying float vShine;
 varying float vTone;
+varying vec3 vColor;
 void main(){
   float d = length(gl_PointCoord-vec2(0.5));
   if(d>0.5) discard;
-  float g = exp(-10.5*d*d)*vA;
-  float detailTone = pow(clamp(vTone,0.0,1.0),0.78);
-  vec3 photoTone = mix(vec3(0.10,0.14,0.11), vec3(1.00,0.94,0.80), detailTone);
-  vec3 col = mix(uInk*0.72, photoTone, 0.88);
-  col = mix(col, uCream, vShine*0.6);
-  if(vPart>2.5) col = mix(col, uBlue, 0.28);
-  col = mix(col, uBlue, vGlint*0.7);
-  gl_FragColor = vec4(col*max(vB,0.72)*g, g);
+  float g = exp(-11.0*d*d)*vA*0.92;
+  // Preserve Elisa's photographic tonal structure: dark hair and eyes stay dark,
+  // skin stays warm, and highlights do not bloom into a white mesh.
+  vec3 source = clamp(vColor,0.0,1.0);
+  float lum = dot(source,vec3(0.2126,0.7152,0.0722));
+  vec3 portrait = mix(vec3(lum*0.82),source,0.82);
+  portrait = mix(portrait,vec3(0.78,0.82,0.70),0.10);
+  vec3 col = portrait * vB;
+  col = mix(col,uCream,vShine*0.20);
+  if(vPart>2.5) col = mix(col,uBlue,0.16);
+  col = mix(col,uBlue,vGlint*0.35);
+  gl_FragColor = vec4(col,g);
 }
 `;
 
@@ -370,7 +377,7 @@ const bustMat = new THREE.ShaderMaterial({
   transparent: true,
   depthTest: false,
   depthWrite: false,
-  blending: THREE.AdditiveBlending,
+  blending: THREE.NormalBlending,
 });
 
 const lightMat = new THREE.ShaderMaterial({
@@ -448,6 +455,7 @@ async function buildDotsFromPortrait() {
   const TOTAL=66000, VISOR=760, LEAVES=900, BODY=TOTAL-VISOR-LEAVES;
   const P=new Float32Array(TOTAL*3), N=new Float32Array(TOTAL*3);
   const PART=new Float32Array(TOTAL), TONE=new Float32Array(TOTAL);
+  const COLOR=new Float32Array(TOTAL*3);
   const RAND=new Float32Array(TOTAL);
   const widthWorld=3.65, heightWorld=4.55;
   const zAt=(x,y)=>{
@@ -472,6 +480,7 @@ async function buildDotsFromPortrait() {
     const lum=(0.2126*pixels[k]+0.7152*pixels[k+1]+0.0722*pixels[k+2])/255;
     // lift dark hair details while retaining eyes, brows, lips and facial contour.
     TONE[i]=Math.max(0.12,Math.min(1,0.18+lum*0.9));
+    COLOR.set([pixels[k]/255,pixels[k+1]/255,pixels[k+2]/255],i*3);
     RAND[i]=R();
   };
   // Uniformly sample the whole silhouette; reject background and avoid clumping by shuffling.
@@ -512,6 +521,7 @@ async function buildDotsFromPortrait() {
   g.setAttribute('aPart',new THREE.BufferAttribute(PART,1));
   g.setAttribute('aShade',new THREE.BufferAttribute(SHADE,2));
   g.setAttribute('aTone',new THREE.BufferAttribute(TONE,1));
+  g.setAttribute('aColor',new THREE.BufferAttribute(COLOR,3));
   return {geometry:g,glintMin,glintMax};
 }
 
@@ -547,7 +557,7 @@ function resize() {
   const worldPerPx = (2 * dist * TAN15) / h;
   uniforms.uRingRadius.value = 92 * worldPerPx;
   uniforms.uRingCenter.value.copy(TARGET);
-  uniforms.uSize.value = 48 * dpr;
+  uniforms.uSize.value = 17 * dpr;
 }
 window.addEventListener('resize', resize);
 
