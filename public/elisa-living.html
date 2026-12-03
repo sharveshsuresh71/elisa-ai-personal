@@ -166,14 +166,14 @@
       // brow, eyelid, or mouth deformation is applied in this rigid mode.
 
       // the photo stops mid-garment and at the left sleeve: dissolve those edges
-      float edge = smoothstep(58.0, 181.0, px.x) * (1.0 - smoothstep(1136.0, 1248.0, px.y));
+      float edge = smoothstep(8.0, 64.0, px.x);
       float al = col.a * edge * uReveal;
       gl_FragColor = vec4(col.rgb * al, al);
     }`;
 
   const VS_PART = DEFORM + `
     attribute vec4 aP;       // x, y, z, random
-    attribute vec2 aQ;       // hair, size
+    attribute vec3 aQ;       // hair, size, source alpha
     attribute vec3 aC;       // the pixel's real colour
     uniform vec2 uFit;
     uniform float uScale, uDpr, uLvl, uReveal, uSweep;
@@ -202,10 +202,11 @@
       gl_Position = vec4(toNdc(P.xy, uFit), 0.0, 1.0);
       gl_PointSize = max(1.6*uDpr, aQ.y * uScale * uDpr * (1.0 + 0.0035*P.z));
 
-      float band = exp(-sq((aP.x/IMG.x + aP.y/IMG.y*0.4 - uSweep)/0.07));
-      vC = min(aC * (1.0 + 0.22*band), vec3(1.0));
-      float edge = smoothstep(58.0, 181.0, aP.x) * (1.0 - smoothstep(1136.0, 1248.0, aP.y));
-      vA = e * edge * (0.34 + 0.20*sin(uTime*1.3 + r*60.0));
+      // Keep particle RGB identical to the source portrait texture. No dark-hair
+      // whitening or sweep tint: this prevents the particle cloud changing colour.
+      vC = aC;
+      float edge = smoothstep(8.0, 64.0, aP.x);
+      vA = e * edge * aQ.z * (0.38 + 0.12*sin(uTime*1.3 + r*60.0));
     }`;
 
   const FS_PART = `
@@ -433,10 +434,10 @@
     // floating particles carrying the same colours (on top)
     gl.useProgram(P.p);
     gl.bindBuffer(gl.ARRAY_BUFFER, partBuf);
-    const stride = 9*4;
+    const stride = 10*4;
     gl.enableVertexAttribArray(P.a.aP); gl.vertexAttribPointer(P.a.aP, 4, gl.FLOAT, false, stride, 0);
-    gl.enableVertexAttribArray(P.a.aQ); gl.vertexAttribPointer(P.a.aQ, 2, gl.FLOAT, false, stride, 16);
-    gl.enableVertexAttribArray(P.a.aC); gl.vertexAttribPointer(P.a.aC, 3, gl.FLOAT, false, stride, 24);
+    gl.enableVertexAttribArray(P.a.aQ); gl.vertexAttribPointer(P.a.aQ, 3, gl.FLOAT, false, stride, 16);
+    gl.enableVertexAttribArray(P.a.aC); gl.vertexAttribPointer(P.a.aC, 3, gl.FLOAT, false, stride, 28);
     gl.uniform2f(P.u.uFit, fit[0], fit[1]);
     gl.uniform1f(P.u.uScale, pxScale); gl.uniform1f(P.u.uDpr, dpr);
     gl.uniform1f(P.u.uLvl, S.env); gl.uniform1f(P.u.uReveal, reveal); gl.uniform1f(P.u.uSweep, sweep);
@@ -479,19 +480,41 @@
     meshIdx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshIdx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
 
     // particles: sampled from the cut-out, densest on the head, each keeps its real colour
-    const parts = new Float32Array(PARTICLES*9); let n = 0, guard = 0;
-    while (n < PARTICLES && guard++ < PARTICLES*60) {
-      const x = Math.random()*IMG_W, y = Math.random()*IMG_H, o = at(pm, x, y);
-      if (pm[o+3] < 170) continue;
-      if (Math.random() > 0.30 + 0.70*headWjs(x, y)) continue;
-      const q = n*9;
-      parts[q] = x; parts[q+1] = y; parts[q+2] = relief(x, y); parts[q+3] = Math.random();
-      parts[q+4] = ph[o]/255; parts[q+5] = 2.4 + Math.random()*2.6;
-      // slightly lifted copy of the true colour: reads as light-catching dust, never as white fog
-      // Bright skin/cloth keeps its exact colour (no white lift); only dark hair is lifted so it twinkles.
-      const r = pm[o]/255, g = pm[o+1]/255, b = pm[o+2]/255, dark = 1 - (r+g+b)/3, lift = 1 + 1.1*dark*dark, add = 0.07*dark*dark;
-      parts[q+6] = Math.min(1, r*lift + add); parts[q+7] = Math.min(1, g*lift + add); parts[q+8] = Math.min(1, b*lift + add);
-      n++;
+    const parts = new Float32Array(PARTICLES*10);
+    // Build five vertical candidate bands from the actual alpha silhouette. This
+    // guarantees coverage over the crown, face, neck and lower shoulders instead
+    // of letting one global random sampler leave visible holes in sparse regions.
+    const bands = [[0,300],[300,600],[600,850],[850,1100],[1100,IMG_H]];
+    const candidates = bands.map(([y0,y1]) => {
+      const list = [];
+      for (let y=y0; y<y1; y++) for (let x=0; x<IMG_W; x++) {
+        const o = (y*IMG_W+x)*4;
+        if (pm[o+3] >= 64) list.push(y*IMG_W+x);
+      }
+      return list;
+    });
+    const totalCandidates = candidates.reduce((sum, list) => sum+list.length, 0);
+    if (!totalCandidates) throw new Error('The portrait matte contains no usable opaque pixels.');
+    let n = 0;
+    const quotas = candidates.map(list => Math.floor(PARTICLES * list.length / totalCandidates));
+    quotas[quotas.length-1] += PARTICLES - quotas.reduce((a,b)=>a+b,0);
+    for (let band=0; band<candidates.length; band++) {
+      const list = candidates[band], quota = quotas[band];
+      for (let j=0; j<quota; j++) {
+        const index = list[(Math.random()*list.length)|0];
+        const x = index % IMG_W, y = (index / IMG_W)|0, o = index*4, q = n*10;
+        const alpha = pm[o+3]/255;
+        parts[q] = x + Math.random(); parts[q+1] = y + Math.random();
+        parts[q+2] = relief(x,y); parts[q+3] = Math.random();
+        parts[q+4] = ph[o]/255; parts[q+5] = 2.5 + Math.random()*2.8;
+        parts[q+6] = alpha;
+        // Use the exact unmodified portrait RGB so particles and photo cannot
+        // drift into separate skin/hair/cloth colour treatments.
+        parts[q+7] = pm[o]/255;
+        parts[q+8] = pm[o+1]/255;
+        parts[q+9] = pm[o+2]/255;
+        n++;
+      }
     }
     partBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, partBuf); gl.bufferData(gl.ARRAY_BUFFER, parts, gl.STATIC_DRAW);
 

@@ -64,3 +64,15 @@ No `npm install` step is required for this supplied static page. Do not create o
 
 - Eye centres are measured from the supplied raster portrait and the movement is intentionally conservative. Because this environment could not run the WebGL page, final visual calibration of the iris mask and movement amplitude still needs a Windows browser check.
 - The supplied archive contains a microphone-driven demo API but no separate LiveKit, Electron/desktop, or backend source. Those components cannot be tested or restored from files that were not included.
+
+## Follow-up particle coverage and colour correction
+
+Based on the Windows browser screenshot, the particle cloud had visible gaps over the crown and below the neck, plus a colour mismatch against the solid portrait. The follow-up repair in `elisa-living.html`:
+
+- Replaced the single global rejection sampler (which down-weighted much of the portrait) with five alpha-silhouette sampling bands from crown through lower shoulders. The total remains exactly 52,000 portrait particles, with the band quotas proportional to valid matte pixels so every vertical region receives coverage.
+- Includes semi-transparent hair and garment edge pixels down to alpha 64, retaining each sampled pixel's alpha as a per-particle attribute.
+- Changed the particle attribute layout to carry source alpha separately and updated the WebGL stride/attribute offsets accordingly.
+- Removed the dark-hair whitening and moving sweep tint. Particle RGB now comes directly from the corresponding matte pixel, avoiding a separate warm/white colour treatment.
+- Removed the erroneous vertical fade that suppressed the lower part of the portrait. The transparent matte now defines the natural lower silhouette; the existing left-edge fade remains subtle.
+
+The JavaScript syntax check passes after these changes. Real-browser WebGL rendering and visual calibration still require a Windows Chrome/Edge test because this environment cannot initialize a GPU context.
