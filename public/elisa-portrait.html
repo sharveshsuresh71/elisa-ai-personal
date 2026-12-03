@@ -70,6 +70,16 @@ body{font-family:var(--font-sans);-webkit-font-smoothing:antialiased;-moz-osx-fo
 
 /* ——— pill ——— */
 .pill{position:fixed;bottom:20px;left:20px;z-index:7;background:var(--color-surface);color:var(--color-ink);font-family:var(--font-mono);font-size:12px;letter-spacing:.04em;padding:8px 12px;border-radius:6px;text-decoration:none;box-shadow:0 0 0 1px var(--color-line),0 10px 24px -12px #0006;opacity:0;animation:pillIn .6s cubic-bezier(.22,1,.36,1) 4s both}
+/* Particle-page controls only. The separate Orb view and its code are untouched. */
+.side-controls{position:fixed;right:26px;top:50%;transform:translateY(-50%);z-index:8;display:flex;flex-direction:column;gap:9px;align-items:stretch}
+.side-controls button,.side-controls a,.zoom-controls button{min-height:43px;padding:0 14px;border:1px solid #0876a8;border-radius:5px;background:rgba(3,13,18,.72);color:#24baff;text-decoration:none;font:700 12px var(--font-mono);letter-spacing:.08em;text-align:center;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 0 14px #007db522,inset 0 0 10px #007db510}
+.side-controls button:hover,.side-controls a:hover,.zoom-controls button:hover{background:#07324a;color:#d7f4ff;border-color:#39bfff}
+.side-controls .back{color:#d6e9ff;border-color:#5aa8d8;background:rgba(5,40,68,.8)}
+.zoom-controls{position:fixed;right:26px;bottom:20px;z-index:8;display:flex;gap:8px}
+.zoom-controls button{width:48px;min-height:48px;padding:0;font-size:18px}
+.page[data-phase="loading"] .side-controls,.page[data-phase="loading"] .zoom-controls{opacity:0;pointer-events:none}
+.side-controls,.zoom-controls{transition:opacity .5s ease}
+.gesture-off{color:#8ca6b4!important;border-color:#315466!important}
 @keyframes pillIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
 /* ——— mobile ——— */
@@ -80,7 +90,11 @@ body{font-family:var(--font-sans);-webkit-font-smoothing:antialiased;-moz-osx-fo
   .hint{bottom:60px}
 }
 @media (max-width:600px){
-  .pill{padding:6px 9px;font-size:11px;bottom:12px;left:auto;right:12px}
+  .pill{padding:6px 9px;font-size:11px;bottom:12px;left:12px;right:auto}
+  .side-controls{right:10px;top:auto;bottom:76px;transform:none;gap:6px}
+  .side-controls button,.side-controls a{min-height:36px;padding:0 9px;font-size:9px}
+  .zoom-controls{right:10px;bottom:12px;gap:5px}
+  .zoom-controls button{width:38px;min-height:38px;font-size:16px}
 }
 
 /* ——— reduced motion ——— */
@@ -110,9 +124,19 @@ body{font-family:var(--font-sans);-webkit-font-smoothing:antialiased;-moz-osx-fo
 
   <a class="logo" href="./">Elisa.</a>
   <h1 class="name">Elisa</h1>
-  <p class="tagline">A botanist made of light</p>
+  <p class="tagline">Grows quiet things with AI</p>
   <p class="hint">Move the light</p>
   <a class="pill" href="#" aria-label="How this page was made">How this page was made →</a>
+  <div class="side-controls" aria-label="Elisa controls">
+    <button id="talkBtn" type="button">TALK TO ELISA</button>
+    <button id="gestureBtn" type="button" aria-pressed="true">GESTURES ON</button>
+    <a class="back" id="backOrb" href="/" target="_top">BACK TO ORB</a>
+  </div>
+  <div class="zoom-controls" aria-label="Particle view controls">
+    <button id="zoomIn" type="button" aria-label="Zoom in">+</button>
+    <button id="zoomOut" type="button" aria-label="Zoom out">−</button>
+    <button id="resetView" type="button" aria-label="Reset view" style="width:auto;padding:0 14px;font-size:11px">RESET</button>
+  </div>
 </main>
 
 <script type="module">
@@ -122,7 +146,7 @@ import * as THREE from 'three';
 THREE.ColorManagement.enabled = false;
 
 /* ——— constants ——— */
-const PORTRAIT_URL = '/elisa-matte.png?v=elisa-face-20261203';
+const PORTRAIT_URL = '/elisa-matte.png?v=elisa-final-face-20261203-particle-ui';
 const DEPTH_URL = '/elisa-depth.png';
 const DOT_COUNT = 66000;
 const VISOR_COUNT = 0; // no artificial visor: keep Elisa's eyes and face unobstructed
@@ -537,6 +561,8 @@ let dustOn = 0;
 let voiceLevel = 0;
 let voiceTarget = 0;
 let glintMin = -1, glintMax = 1;
+let gesturesEnabled = true;
+let zoomFactor = 1;
 const head = new THREE.Vector2();
 const headTarget = new THREE.Vector2();
 const lightTarget = new THREE.Vector3();
@@ -553,7 +579,8 @@ function resize() {
   const h = window.innerHeight;
   const aspect = w / h;
   renderer.setSize(w, h, false);
-  const dist = Math.max(2.35 / TAN15, 1.7 / (TAN15 * aspect));
+  const baseDist = Math.max(2.35 / TAN15, 1.7 / (TAN15 * aspect));
+  const dist = baseDist * zoomFactor;
   camera.aspect = aspect;
   camera.position.set(0, -0.15, dist);
   camera.lookAt(TARGET);
@@ -567,6 +594,7 @@ function resize() {
 window.addEventListener('resize', resize);
 
 function onPointer(e) {
+  if (!gesturesEnabled) return;
   pointer.ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   pointer.active = true;
   pointer.kind = e.pointerType || 'mouse';
@@ -587,6 +615,28 @@ window.addEventListener('message', (event) => {
 window.addEventListener('pointermove', onPointer, { passive: true });
 window.addEventListener('pointerdown', onPointer, { passive: true });
 window.addEventListener('pointerout', (e) => { if (!e.relatedTarget) pointer.active = false; });
+
+/* ——— particle-page controls; parent Orb implementation is not modified ——— */
+const talkBtn = document.getElementById('talkBtn');
+const gestureBtn = document.getElementById('gestureBtn');
+document.getElementById('talkBtn').addEventListener('click', () => {
+  // Notify the host app to open its existing voice conversation; keep this page in place.
+  window.parent.postMessage({ type: 'elisa-talk' }, '*');
+  talkBtn.textContent = 'ELISA READY';
+  window.setTimeout(() => { talkBtn.textContent = 'TALK TO ELISA'; }, 1600);
+});
+gestureBtn.addEventListener('click', () => {
+  gesturesEnabled = !gesturesEnabled;
+  gestureBtn.textContent = gesturesEnabled ? 'GESTURES ON' : 'GESTURES OFF';
+  gestureBtn.setAttribute('aria-pressed', String(gesturesEnabled));
+  gestureBtn.classList.toggle('gesture-off', !gesturesEnabled);
+  if (!gesturesEnabled) { pointer.active = false; headTarget.set(0,0); }
+});
+document.getElementById('zoomIn').addEventListener('click', () => { zoomFactor = Math.max(0.72, zoomFactor - 0.08); resize(); });
+document.getElementById('zoomOut').addEventListener('click', () => { zoomFactor = Math.min(1.65, zoomFactor + 0.08); resize(); });
+document.getElementById('resetView').addEventListener('click', () => {
+  zoomFactor = 1; head.set(0,0); headTarget.set(0,0); pointer.active = false; resize();
+});
 
 /* ——— frame loop ——— */
 let last = performance.now();
