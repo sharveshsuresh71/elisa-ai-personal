@@ -1,347 +1,162 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#080b08">
-  <meta name="color-scheme" content="dark">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <title>Elisa — Botanist of Light</title>
-  <style>
-    :root{color-scheme:dark;--bg:#080b08;--ivory:#f4f0df;--sage:#a9c79a;--line:#a9c79a55}
-    *{box-sizing:border-box}
-    html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--bg)!important}
-    body{color:var(--ivory);font-family:Georgia,"Times New Roman",serif}
-    #stage{position:fixed;inset:0;width:100vw;height:100vh;display:block;background:#080b08;min-width:100%;min-height:100%}
-    .grain{position:fixed;inset:-40%;pointer-events:none;opacity:.025;mix-blend-mode:screen;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 1.2s steps(4) infinite}
-    @keyframes grain{0%{transform:translate(0,0)}50%{transform:translate(1%,-1%)}100%{transform:translate(0,0)}}
-    .brand{position:fixed;top:20px;left:28px;z-index:3;color:#a9c79a;font:10px Arial,sans-serif;letter-spacing:.38em;pointer-events:none;text-shadow:0 0 12px #a9c79a55}
-    .brand b{display:block;margin-top:3px;color:#eee8d7;font:25px Georgia,serif;letter-spacing:0}
-    .clock{position:fixed;top:20px;right:28px;z-index:3;min-width:174px;text-align:right;color:#a9c79a;font:9px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.17em;text-shadow:0 0 12px #a9c79a44;pointer-events:none}
-    .clock .time{display:block;color:#f4f0df;font-size:19px;letter-spacing:.12em;font-weight:500}
-    .clock .date{display:block;color:#a9c79a;font-size:9px;letter-spacing:.16em}
-    .clock .status{display:block;color:#71836b;font-size:8px;letter-spacing:.2em;margin-top:3px}
-    .caption{position:fixed;left:4vw;bottom:5vh;z-index:3;color:#e9e2cf;font:13px Arial,sans-serif;pointer-events:none;letter-spacing:.04em}
-    .tag{position:fixed;right:4vw;bottom:5vh;z-index:3;color:#aab99a;font:12px Arial,sans-serif;pointer-events:none;letter-spacing:.05em}
-    .loader{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(8,11,8,.52);transition:opacity .9s ease}
-    .loader.done{opacity:0;pointer-events:none}
-    .ring{width:92px;height:92px;border:1px solid #60705b;border-top-color:#f4f0df;border-radius:50%;display:grid;place-items:center;color:#f4f0df;font:12px ui-monospace,monospace;letter-spacing:.08em;box-shadow:0 0 28px #d9e8c411}
-    #error{display:none;position:fixed;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,540px);padding:18px 20px;border:1px solid #a9c79a66;border-radius:8px;background:#0b100bf2;color:#eee8d7;font:13px/1.5 Arial,sans-serif;text-align:center}
-    #error.show{display:block}
-    @media(max-width:600px){.brand{top:14px;left:16px}.clock{top:14px;right:16px;min-width:130px}.clock .time{font-size:16px}.caption{bottom:20px;left:16px;font-size:11px}.tag{bottom:20px;right:16px;font-size:10px}}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080b08">
+<title>Elisa — Live 3D Portrait</title>
+<style>
+:root{color-scheme:dark;--bg:#080b08;--ivory:#f4f0df;--sage:#a9c79a}
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--bg)}
+body{color:var(--ivory);font-family:Georgia,serif}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+.grain{position:fixed;inset:-40%;pointer-events:none;opacity:.025;mix-blend-mode:screen;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.brand,.clock,.caption,.hint{position:fixed;z-index:2;pointer-events:none;text-shadow:0 0 14px #a9c79a44}
+.brand{top:20px;left:28px;color:var(--sage);font:10px Arial,sans-serif;letter-spacing:.38em}
+.brand b{display:block;margin-top:4px;color:var(--ivory);font:25px Georgia,serif;letter-spacing:0}
+.clock{top:20px;right:28px;text-align:right;color:var(--sage);font:9px/1.6 ui-monospace,monospace;letter-spacing:.14em}
+.clock .time{display:block;font-size:17px;color:var(--ivory);letter-spacing:.08em}
+.caption{left:28px;bottom:24px;color:#e7e2d2;font-size:13px;font-style:italic}
+.hint{right:28px;bottom:24px;color:#a9c79a;font:9px ui-monospace,monospace;letter-spacing:.14em}
+.loader{position:fixed;z-index:4;inset:0;display:grid;place-items:center;background:var(--bg);color:var(--sage);font:11px ui-monospace,monospace;letter-spacing:.18em;transition:opacity .5s}
+.loader.done{opacity:0;pointer-events:none}
+.loader small{display:block;margin-top:12px;color:#a9a99b;font-size:9px;letter-spacing:.08em;text-align:center}
+.error{position:fixed;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);width:min(540px,88vw);padding:22px;border:1px solid #a9c79a55;background:#0b100deF;color:#f4f0df;display:none;font:12px/1.6 ui-monospace,monospace}
+.error strong{display:block;color:#a9c79a;margin-bottom:8px}
+@media(max-width:600px){.brand{top:14px;left:14px}.clock{top:14px;right:14px}.caption{left:14px;bottom:16px}.hint{right:14px;bottom:16px;font-size:8px}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.185.1/examples/jsm/"}}
+</script>
 </head>
 <body>
-  <canvas id="stage" aria-label="Elisa, a living portrait"></canvas>
-  <div class="grain"></div>
-  <div class="brand">E · L · I · S · A<b>Elisa.</b></div>
-  <div class="clock" aria-label="Local date and time"><span class="time" id="clockTime">--:--:--</span><span class="date" id="clockDate">LOADING DATE</span><span class="status">ELISA SYSTEM · ONLINE</span></div>
-  <div class="caption">Grows quiet things with AI</div>
-  <div class="tag">A botanist made of light</div>
-  <div class="loader" id="loader"><div class="ring" id="count">0%</div></div>
-  <div id="error" role="alert"></div>
-<script>
-(() => {
-  'use strict';
-  // A living 3D portrait. The photograph is wrapped onto a curved surface built from a
-  // depth map, so the head turns with real perspective and light falls across its form.
-  // The face keeps its shape: the head turns rigidly about the neck, and only the eyelids,
-  // the hair and the chest move on their own.
-  const canvas=document.getElementById('stage');
-  const countEl=document.getElementById('count');
-  const loader=document.getElementById('loader');
-  const errorEl=document.getElementById('error');
-  const clockTime=document.getElementById('clockTime');
-  const clockDate=document.getElementById('clockDate');
+<canvas id="stage" aria-label="Elisa realistic animated 3D portrait"></canvas>
+<div class="grain"></div>
+<div class="brand">E · L · I · S · A<b>Elisa.</b></div>
+<div class="clock"><span class="time" id="time">--:--:--</span><span id="date">LOADING DATE</span><br>ELISA SYSTEM · ONLINE</div>
+<div class="caption">A living presence, in three dimensions</div>
+<div class="hint">DRAG TO TURN · SCROLL TO ZOOM</div>
+<div class="loader" id="loader">LOADING ELISA · 3D MODEL<small id="progress">Preparing local character model…</small></div>
+<div class="error" id="error"><strong>ELISA 3D MODEL COULD NOT LOAD</strong><span id="errorText"></span></div>
+<script type="module">
+import * as THREE from 'three';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 
-  const CUTOUT_SRC='elisa-cutout.png?v=3';  // transparent RGBA photo, padded by PAD px
-  const HAIR_SRC='elisa-hair.png?v=3';      // 1 = strands that may sway
-  const DEPTH_SRC='elisa-depth.png?v=3';    // grey depth: white = nearest to the viewer
-  const REF_W=1199, REF_H=1312, PAD=64;     // the source photo and its padding
-  const COLS=140, ROWS=160;                 // mesh resolution
-  const DEPTH_SCALE=0.5;                    // how deep the relief is, in world units
-  const BG=[8/255,11/255,8/255,1];
+const canvas=document.querySelector('#stage');
+const loaderEl=document.querySelector('#loader');
+const progressEl=document.querySelector('#progress');
+const errorEl=document.querySelector('#error');
+const errorText=document.querySelector('#errorText');
+const clockEl=document.querySelector('#time'),dateEl=document.querySelector('#date');
+function updateClock(){const n=new Date();clockEl.textContent=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(n);dateEl.textContent=new Intl.DateTimeFormat(undefined,{weekday:'short',day:'2-digit',month:'short',year:'numeric'}).format(n).toUpperCase()}
+updateClock();setInterval(updateClock,1000);
 
-  let gl=null, prog=null, loc={}, gridBuf=null, idxBuf=null, idxCount=0;
-  let texCut=null, texHair=null, texDepth=null;
-  let aspect=REF_W/REF_H, fit=[1,1], dpr=1, startTime=performance.now();
-  let pointerX=0, pointerY=0, tPointerX=0, tPointerY=0;
-  let neckUv=[0.545,0.591], headY=[0.5,0.627], chestY=[0.646,0.819], eyeL=[0,0], eyeR=[0,0], sizeUv=[1,1];
-  let nextBlink=2.6, blinkStart=-1;
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.12;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#080b08');
+const camera=new THREE.PerspectiveCamera(30,1,.01,2000);
+scene.add(new THREE.HemisphereLight(0xe8eddf,0x252a22,2.0));
+const key=new THREE.DirectionalLight(0xffead0,3.2);key.position.set(-3,5,7);scene.add(key);
+const fill=new THREE.DirectionalLight(0xa9c79a,1.8);fill.position.set(4,2,3);scene.add(fill);
+const rim=new THREE.DirectionalLight(0x9bb7bd,2.4);rim.position.set(1,4,-5);scene.add(rim);
+const floorGlow=new THREE.PointLight(0x7d9872,1.1,12);floorGlow.position.set(0,-2,3);scene.add(floorGlow);
 
-  function updateClock(){
-    const now=new Date();
-    clockTime.textContent=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(now);
-    clockDate.textContent=new Intl.DateTimeFormat(undefined,{weekday:'short',day:'2-digit',month:'short',year:'numeric'}).format(now).toUpperCase();
+const pivot=new THREE.Group();scene.add(pivot);
+const modelRoot=new THREE.Group();pivot.add(modelRoot);
+let mixer=null,headBone=null,headBoneBase=null,eyeMorphs=[],mouthMorphs=[],model=null;
+let targetYaw=0,targetPitch=0,yaw=0,pitch=0,voiceLevel=0,targetVoice=0;
+let dragging=false,lastX=0,lastY=0,zoom=1,baseDistance=5.5;
+let boundsCenter=new THREE.Vector3(),modelHeight=3;
+const clock=new THREE.Clock();
+
+function showError(err){console.error('Elisa FBX load error:',err);errorText.textContent=String(err?.message||err);errorEl.style.display='block';loaderEl.classList.add('done')}
+function collectFaceRig(root){
+ const headNames=/head|neck|mixamorig:head|mixamorig:neck/i;
+ root.traverse(o=>{
+  if(o.isBone&&headNames.test(o.name)&&!headBone){headBone=o;headBoneBase=o.rotation.clone()}
+  if(o.isMesh&&o.morphTargetDictionary&&o.morphTargetInfluences){
+   for(const [name,index] of Object.entries(o.morphTargetDictionary)){
+    const n=name.toLowerCase();
+    if(/blink|eye.?close|eyelid/.test(n))eyeMorphs.push({mesh:o,index});
+    if(/mouth.?open|jaw.?open|viseme.?aa/.test(n))mouthMorphs.push({mesh:o,index});
+   }
   }
-  updateClock(); setInterval(updateClock,1000);
+ });
+}
+function fitModel(root){
+ const box=new THREE.Box3().setFromObject(root);
+ const size=box.getSize(new THREE.Vector3());
+ boundsCenter.copy(box.getCenter(new THREE.Vector3()));
+ modelHeight=Math.max(size.y,0.001);
+ const scale=3.35/modelHeight;
+ root.scale.setScalar(scale);
+ root.position.set(-boundsCenter.x*scale,-box.min.y*scale,-boundsCenter.z*scale);
+ const scaledBox=new THREE.Box3().setFromObject(root);
+ const center=scaledBox.getCenter(new THREE.Vector3());
+ // Keep the character's shoulders visible while filling the portrait viewport.
+ root.position.y-=center.y-1.48;
+ const maxDim=Math.max(size.x,size.y,size.z)*scale;
+ baseDistance=Math.max(3.7,maxDim*1.85);
+ camera.position.set(0,1.62,baseDistance);
+ camera.lookAt(0,1.55,0);
+ camera.near=Math.max(.01,baseDistance/1000);
+ camera.far=baseDistance*100;
+ camera.updateProjectionMatrix();
+}
+function applyNaturalMaterials(root){
+ root.traverse(o=>{
+  if(!o.isMesh)return;
+  o.castShadow=true;o.receiveShadow=true;
+  const mats=Array.isArray(o.material)?o.material:[o.material];
+  for(const m of mats){if(!m)continue;m.side=THREE.DoubleSide;if('roughness'in m)m.roughness=Math.min(1,Math.max(.28,m.roughness??.7));if('metalness'in m)m.metalness=Math.min(.25,m.metalness??0);m.needsUpdate=true}
+ });
+}
+const loader=new FBXLoader();
+loader.load('/elisa-character.fbx',root=>{
+ model=root;modelRoot.add(root);
+ applyNaturalMaterials(root);
+ fitModel(root);
+ collectFaceRig(root);
+ if(root.animations?.length){mixer=new THREE.AnimationMixer(root);root.animations.forEach(clip=>mixer.clipAction(clip).play())}
+ loaderEl.classList.add('done');
+},event=>{
+ if(event.lengthComputable)progressEl.textContent=`Downloading model · ${Math.round(event.loaded/event.total*100)}%`;
+ else progressEl.textContent=`Downloading model · ${(event.loaded/1048576).toFixed(1)} MB`;
+},showError);
 
-  function showError(message){
-    errorEl.textContent=message; errorEl.classList.add('show');
-    countEl.textContent='ERROR'; console.error('[Elisa 3D]',message);
-  }
-
-  const VS=`
-    precision highp float;
-    attribute vec2 aGrid;
-    uniform sampler2D uDepth;
-    uniform sampler2D uHair;
-    uniform float uTime;
-    uniform float uYaw;
-    uniform float uPitch;
-    uniform float uRoll;
-    uniform float uAspect;
-    uniform float uReveal;
-    uniform float uDepthScale;
-    uniform vec2 uFit;
-    uniform vec2 uNeck;
-    uniform vec2 uHeadY;
-    uniform vec2 uChestY;
-    uniform vec2 uLight;
-    varying vec2 vUv;
-    varying float vShade;
-    void main(){
-      vec2 uv=aGrid;
-      vUv=uv;
-      float dz=texture2D(uDepth,uv).r;
-      vec3 pos=vec3((uv.x-0.5)*2.0*uAspect,-(uv.y-0.5)*2.0,(dz-0.5)*uDepthScale);
-
-      float wh=1.0-smoothstep(uHeadY.x,uHeadY.y,uv.y);     // head: above the neck
-      float wc=smoothstep(uChestY.x,uChestY.y,uv.y);       // chest: shoulders and below
-      vec3 pivot=vec3((uNeck.x-0.5)*2.0*uAspect,-(uNeck.y-0.5)*2.0,0.0);
-
-      // The head turns rigidly about the neck: yaw first, then a small pitch.
-      vec3 v=pos-pivot;
-      float cy=cos(uYaw),sy=sin(uYaw);
-      v=vec3(v.x*cy+v.z*sy,v.y,-v.x*sy+v.z*cy);
-      float cp=cos(uPitch),sp=sin(uPitch);
-      v=vec3(v.x,v.y*cp-v.z*sp,v.y*sp+v.z*cp);
-      float cr=cos(uRoll),sr=sin(uRoll);
-      v=vec3(v.x*cr-v.y*sr,v.x*sr+v.y*cr,v.z);
-      pos=mix(pos,v+pivot,wh);
-
-      // Breathing: the chest rises and falls.
-      float breath=sin(uTime*1.05);
-      pos.y+=0.012*breath*wc;
-      pos.y+=0.004*breath*wh;
-      pos.x+=0.006*sin(uTime*0.4+1.0)*wc;
-
-      // Hair: strands drift at the sides; the ends move most.
-      float hw=texture2D(uHair,uv).r;
-      float hy=smoothstep(0.25,0.9,uv.y);
-      pos.x+=(0.02*sin(uTime*0.83+uv.y*4.2)+0.01*sin(uTime*1.9+uv.y*9.0+uv.x*5.0))*hw*hy;
-      pos.y+=0.005*sin(uTime*1.1+uv.x*6.0)*hw*hy;
-
-      // Surface normal from the depth gradient, for shading that follows the form.
-      float e=0.0015;
-      float gx=(texture2D(uDepth,uv+vec2(e,0.0)).r-texture2D(uDepth,uv-vec2(e,0.0)).r)/(2.0*e)*uDepthScale/(2.0*uAspect);
-      float gy=(texture2D(uDepth,uv+vec2(0.0,e)).r-texture2D(uDepth,uv-vec2(0.0,e)).r)/(2.0*e)*uDepthScale/(-2.0);
-      vec3 n=normalize(vec3(-gx,-gy,1.0));
-      vec3 L=normalize(vec3(uLight.x,uLight.y,0.9));
-      vShade=0.74+0.34*clamp(dot(n,L),0.0,1.0);
-
-      // Perspective: the camera sits in front and looks straight at the portrait.
-      float s=4.0/(4.0-pos.z);
-      gl_Position=vec4(pos.xy*s*uFit,-pos.z*0.25,1.0);
-    }`;
-
-  const FS=`
-    precision highp float;
-    varying vec2 vUv;
-    varying float vShade;
-    uniform sampler2D uTex;
-    uniform sampler2D uHair;
-    uniform float uBlink;
-    uniform float uReveal;
-    uniform float uSweep;
-    uniform vec2 uSize;
-    uniform vec2 uEyeL;
-    uniform vec2 uEyeR;
-    vec2 eyeLid(vec2 pp,vec2 c,vec2 rad){
-      vec2 d=(pp-c)*uSize;
-      float soft=1.0-smoothstep(0.30,1.0,length(d/rad));
-      float open=smoothstep(-1.5,1.5,abs(d.y)-26.0*(1.0-uBlink));
-      float lash=1.0-smoothstep(0.8,2.2,abs(d.y));
-      return vec2(uBlink*soft*open,uBlink*soft*lash);
-    }
-    void main(){
-      vec2 uv=vUv;
-      vec4 col=texture2D(uTex,uv);            // premultiplied RGBA
-      col*=1.0-smoothstep(0.83,0.955,uv.y);   // dissolve the photo's lower edge
-      if(col.a<0.02)discard;
-
-      // Eyelids close over the eyes; the rest of the face does not move.
-      vec2 lidL=eyeLid(uv,uEyeL,vec2(80.0,40.0));
-      vec2 lidR=eyeLid(uv,uEyeR,vec2(76.0,38.0));
-      vec4 skinL=(texture2D(uTex,vec2(uEyeL.x-0.012,uEyeL.y-0.046))+texture2D(uTex,vec2(uEyeL.x+0.012,uEyeL.y-0.046)))*0.5;
-      vec4 skinR=(texture2D(uTex,vec2(uEyeR.x-0.012,uEyeR.y-0.046))+texture2D(uTex,vec2(uEyeR.x+0.012,uEyeR.y-0.046)))*0.5;
-      col=mix(col,skinL,lidL.x);
-      col=mix(col,skinR,lidR.x);
-      col.rgb*=1.0-0.45*max(lidL.y,lidR.y);
-
-      // Light from the surface shape, plus a faint sheen gliding over the hair.
-      col.rgb*=vShade;
-      float hw=texture2D(uHair,uv).r;
-      float band=exp(-pow((uv.x+uv.y*0.4-uSweep)/0.09,2.0));
-      col.rgb=min(col.rgb+hw*band*0.05*col.a,vec3(col.a));
-      gl_FragColor=col*uReveal;
-    }`;
-
-  function compile(type,source){
-    const sh=gl.createShader(type);
-    if(!sh)throw new Error('WebGL could not allocate a shader. Reload the page.');
-    gl.shaderSource(sh,source); gl.compileShader(sh);
-    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)){
-      const msg=gl.getShaderInfoLog(sh)||'Shader compile error'; gl.deleteShader(sh); throw new Error(msg);
-    }
-    return sh;
-  }
-  function makeProgram(){
-    const p=gl.createProgram();
-    const v=compile(gl.VERTEX_SHADER,VS), f=compile(gl.FRAGMENT_SHADER,FS);
-    gl.attachShader(p,v); gl.attachShader(p,f); gl.linkProgram(p);
-    if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p)||'Shader link failed');
-    return p;
-  }
-  function loadImage(src){
-    return new Promise((resolve,reject)=>{
-      const im=new Image();
-      im.onload=()=>resolve(im);
-      im.onerror=()=>reject(new Error('Could not load '+src+'. Keep the elisa-*.png files beside this page.'));
-      im.src=src;
-    });
-  }
-  function makeTexture(image,premultiply){
-    const t=gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D,t);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,premultiply);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-    return t;
-  }
-  function toUv(px,py,imgW,imgH){return [(px*REF_W+PAD)/imgW,(py*REF_H+PAD)/imgH]}
-  function landmarks(imgW,imgH){
-    neckUv=toUv(0.55,0.60,imgW,imgH);
-    headY=[toUv(0,0.50,imgW,imgH)[1],toUv(0,0.64,imgW,imgH)[1]];
-    chestY=[toUv(0,0.66,imgW,imgH)[1],toUv(0,0.85,imgW,imgH)[1]];
-    eyeL=toUv(0.458,0.324,imgW,imgH); eyeR=toUv(0.608,0.288,imgW,imgH);
-    sizeUv=[imgW,imgH];
-  }
-  function buildGrid(){
-    const g=new Float32Array((COLS+1)*(ROWS+1)*2);
-    for(let r=0;r<=ROWS;r++)for(let c=0;c<=COLS;c++){
-      const i=(r*(COLS+1)+c)*2; g[i]=c/COLS; g[i+1]=r/ROWS;
-    }
-    gridBuf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,gridBuf); gl.bufferData(gl.ARRAY_BUFFER,g,gl.STATIC_DRAW);
-    const idx=new Uint16Array(COLS*ROWS*6); let k=0;
-    for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
-      const a=r*(COLS+1)+c, b=a+1, d=a+(COLS+1), e=d+1;
-      idx[k++]=a; idx[k++]=d; idx[k++]=b; idx[k++]=b; idx[k++]=d; idx[k++]=e;
-    }
-    idxCount=idx.length;
-    idxBuf=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,idxBuf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW);
-  }
-  function resize(){
-    dpr=Math.min(window.devicePixelRatio||1,2);
-    const w=Math.max(1,Math.floor(innerWidth*dpr)), h=Math.max(1,Math.floor(innerHeight*dpr));
-    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-    // The figure's height fills 96% of the viewport; its width is capped at 98%.
-    let fy=0.96, fx=fy*(innerHeight/innerWidth);
-    if(fx*aspect>0.98){const k=0.98/(fx*aspect); fx*=k; fy*=k}
-    fit=[fx,fy];
-  }
-  const clamp01=v=>Math.max(0,Math.min(1,v));
-  function render(now){
-    const t=(now-startTime)/1000;
-    tPointerX=tPointerX; // target is set by pointer events
-    pointerX+=(tPointerX-pointerX)*0.04;
-    pointerY+=(tPointerY-pointerY)*0.04;
-    const reveal=1-Math.pow(1-clamp01(t/2.6),3);
-    const sweep=((t*0.085)%1.9)-0.45;
-
-    let blink=0;
-    if(blinkStart<0&&t>nextBlink)blinkStart=t;
-    if(blinkStart>=0){const k=(t-blinkStart)/0.32;if(k>=1){blinkStart=-1;nextBlink=t+3+Math.random()*3}else blink=Math.sin(Math.PI*k)}
-
-    // Head turns gently on its own and a little more toward the cursor.
-    const yaw=0.07*Math.sin(t*0.45)+0.03*Math.sin(t*1.1)+pointerX*0.2;
-    const pitch=0.025*Math.sin(t*0.37)-pointerY*0.05;
-    const roll=0.02*Math.sin(t*0.5+0.7)+0.008*Math.sin(t*1.3);
-    const light=[pointerX*0.6-0.2,0.45-pointerY*0.4];
-
-    gl.viewport(0,0,canvas.width,canvas.height);
-    gl.clearColor(BG[0],BG[1],BG[2],BG[3]);
-    gl.clearDepth(1.0);
-    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
-
-    gl.useProgram(prog);
-    gl.bindBuffer(gl.ARRAY_BUFFER,gridBuf);
-    gl.enableVertexAttribArray(loc.aGrid);
-    gl.vertexAttribPointer(loc.aGrid,2,gl.FLOAT,false,0,0);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,idxBuf);
-
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,texCut);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,texHair);
-    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,texDepth);
-    gl.uniform1i(loc.uTex,0); gl.uniform1i(loc.uHair,1); gl.uniform1i(loc.uDepth,2);
-    gl.uniform1f(loc.uTime,t); gl.uniform1f(loc.uYaw,yaw); gl.uniform1f(loc.uPitch,pitch); gl.uniform1f(loc.uRoll,roll);
-    gl.uniform1f(loc.uAspect,aspect); gl.uniform1f(loc.uReveal,reveal); gl.uniform1f(loc.uSweep,sweep);
-    gl.uniform1f(loc.uDepthScale,DEPTH_SCALE); gl.uniform1f(loc.uBlink,blink);
-    gl.uniform2f(loc.uFit,fit[0],fit[1]);
-    gl.uniform2f(loc.uNeck,neckUv[0],neckUv[1]);
-    gl.uniform2f(loc.uHeadY,headY[0],headY[1]);
-    gl.uniform2f(loc.uChestY,chestY[0],chestY[1]);
-    gl.uniform2f(loc.uLight,light[0],light[1]);
-    gl.uniform2f(loc.uSize,sizeUv[0],sizeUv[1]);
-    gl.uniform2f(loc.uEyeL,eyeL[0],eyeL[1]);
-    gl.uniform2f(loc.uEyeR,eyeR[0],eyeR[1]);
-    gl.drawElements(gl.TRIANGLES,idxCount,gl.UNSIGNED_SHORT,0);
-
-    requestAnimationFrame(render);
-  }
-
-  async function init(){
-    gl=canvas.getContext('webgl',{alpha:false,antialias:true,premultipliedAlpha:true,powerPreference:'high-performance'});
-    if(!gl)throw new Error('WebGL is unavailable. Enable hardware acceleration in Chrome and reload.');
-    if(gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS)<1)throw new Error('This graphics card cannot read depth in the vertex stage.');
-    prog=makeProgram();
-    const names=['aGrid'];
-    for(const n of names)loc[n]=gl.getAttribLocation(prog,n);
-    for(const n of ['uTex','uHair','uDepth','uTime','uYaw','uPitch','uRoll','uAspect','uReveal','uSweep','uDepthScale','uBlink','uFit','uNeck','uHeadY','uChestY','uLight','uSize','uEyeL','uEyeR'])
-      loc[n]=gl.getUniformLocation(prog,n);
-    buildGrid();
-    countEl.textContent='20%';
-    const [cut,hair,depth]=await Promise.all([loadImage(CUTOUT_SRC),loadImage(HAIR_SRC),loadImage(DEPTH_SRC)]);
-    countEl.textContent='70%';
-    aspect=cut.naturalWidth/cut.naturalHeight;
-    landmarks(cut.naturalWidth,cut.naturalHeight);
-    texCut=makeTexture(cut,true);
-    texHair=makeTexture(hair,false);
-    texDepth=makeTexture(depth,false);
-    resize();
-    countEl.textContent='100%';
-    startTime=performance.now();
-    setTimeout(()=>loader.classList.add('done'),600);
-    requestAnimationFrame(render);
-  }
-
-  window.addEventListener('resize',resize,{passive:true});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&gl)resize()});
-  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();showError('Graphics context paused. Reload this page to restart Elisa.')},{passive:false});
-  window.addEventListener('pointermove',e=>{
-    tPointerX=Math.max(-1,Math.min(1,e.clientX/innerWidth*2-1));
-    tPointerY=Math.max(-1,Math.min(1,e.clientY/innerHeight*2-1));
-  },{passive:true});
-  window.addEventListener('pointerleave',()=>{tPointerX=0;tPointerY=0});
-
-  init().catch(err=>showError(err&&err.message?err.message:'Elisa could not start.'));
-})();
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+canvas.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!dragging)return;targetYaw+=(e.clientX-lastX)*.006;targetPitch+=(e.clientY-lastY)*.003;targetPitch=THREE.MathUtils.clamp(targetPitch,-.28,.28);lastX=e.clientX;lastY=e.clientY});
+function stopDrag(){dragging=false}
+canvas.addEventListener('pointerup',stopDrag);canvas.addEventListener('pointercancel',stopDrag);
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=THREE.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.72,1.55)},{passive:false});
+addEventListener('pointermove',e=>{if(dragging)return;const nx=(e.clientX/innerWidth-.5)*2,ny=(e.clientY/innerHeight-.5)*2;targetYaw=THREE.MathUtils.clamp(nx*.22,-.24,.24);targetPitch=THREE.MathUtils.clamp(-ny*.1,-.12,.12)});
+addEventListener('pointerleave',()=>{targetYaw=0;targetPitch=0});
+addEventListener('message',e=>{if(e.origin!==location.origin)return;const d=e.data;if(d?.type==='elisa-level')targetVoice=THREE.MathUtils.clamp(Number(d.level)||0,0,1)});
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+ if(mixer)mixer.update(dt);
+ yaw+=(targetYaw-yaw)*.055;pitch+=(targetPitch-pitch)*.055;voiceLevel+=(targetVoice-voiceLevel)*.12;
+ pivot.rotation.y=yaw+Math.sin(t*.32)*.025;
+ pivot.rotation.x=pitch+Math.sin(t*.55)*.008;
+ pivot.scale.setScalar(zoom);
+ if(headBone&&headBoneBase){headBone.rotation.y=headBoneBase.y+Math.sin(t*.45)*.018;headBone.rotation.x=headBoneBase.x+Math.sin(t*.7)*.008}
+ // Use actual eyelid/blink morph targets when the supplied FBX contains them.
+ const blinkPhase=t%4.9;
+ const blinkPulse=blinkPhase<.19?Math.sin(Math.PI*blinkPhase/.19):0;
+ for(const m of eyeMorphs)m.mesh.morphTargetInfluences[m.index]=blinkPulse;
+ // Gentle idle breathing through the model root, without distorting facial geometry.
+ if(model)modelRoot.position.y=Math.sin(t*1.15)*.006+Math.sin(t*.7)*.003;
+ if(mouthMorphs.length){const amount=voiceLevel*.18;for(const m of mouthMorphs)m.mesh.morphTargetInfluences[m.index]=amount}
+ renderer.render(scene,camera);
+}
+animate();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)clock.getDelta()});
 </script>
-</body>
-</html>
+</body></html>
