@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Elisa — Live 66,000-dot portrait</title>
-<meta name="description" content="Elisa, a living point-cloud portrait built from 66,000 dots. Move the light.">
+<title>Elisa — Living Point Cloud</title>
+<meta name="description" content="Elisa, a living white point-cloud portrait built from 66,000 dots. Move the light.">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <style>
 @font-face{font-family:"Geist";src:url("https://fonts.gstatic.com/s/geist/v5/gyByhwUxId8gMEwcGFU.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
@@ -188,7 +188,7 @@ const uniforms = {
   uTime: { value: 0 },
   uVoice: { value: 0 },
   uAssemble: { value: 0 },
-  uSize: { value: 22 * dpr },
+  uSize: { value: 9.5 * dpr },
   uGlint: { value: -9 },
   uShine: { value: 99 },
   uHead: { value: new THREE.Vector2(0, 0) },
@@ -214,6 +214,7 @@ uniform float uRingRadius;
 attribute vec3 aNormal;
 attribute float aRand;
 attribute float aPart;
+attribute float aHead;
 attribute vec2 aShade;
 attribute float aTone;
 attribute vec3 aColor;
@@ -229,25 +230,27 @@ mat3 rotX(float a){ float c = cos(a), s = sin(a); return mat3(1.0,0.0,0.0, 0.0,c
 mat3 rotY(float a){ float c = cos(a), s = sin(a); return mat3(c,0.0,-s, 0.0,1.0,0.0, s,0.0,c); }
 
 void main(){
-  // 1. head turn
-  // Rotate only the head and hair. Neck, shoulders and torso remain anchored.
-  vec3 pivot = vec3(0.0,0.04,0.0);
-  float head = smoothstep(-0.08,0.10,position.y);
-  mat3 M = rotY(uHead.x*head) * rotX(uHead.y*head);
-  vec3 p = M*(position-pivot)+pivot;
-  vec3 n = normalize(M*aNormal);
+  // 1. HEAD-ONLY turn. aHead is authored from the portrait mask, so neck,
+  // shoulders and torso remain at their original coordinates (zero rotation).
+  vec3 pivot = vec3(0.0,-0.35,0.0); // chin-to-neck joint; neck remains fixed
+  float head = aHead;
+  mat3 M = rotY(uHead.x) * rotX(uHead.y);
+  vec3 rotated = M*(position-pivot)+pivot;
+  vec3 p = mix(position, rotated, head);
+  vec3 rotatedNormal = normalize(M*aNormal);
+  vec3 n = normalize(mix(aNormal, rotatedNormal, head));
   vec3 turned = p;
 
-  // 2. living motion: gentle idle breathing plus speech-reactive particle motion
-  float idleBreath = head * sin(uTime*1.15 + aRand*18.0) * 0.004;
+  // 2. Keep the neck, shoulders and body perfectly still. Idle breathing and
+  // speech response are restricted to the head; jaw response is lower-face only.
+  float idleBreath = sin(uTime*1.4 + aRand*60.0) * 0.006 * head;
   float voiceWave = sin(uTime*10.0 + aRand*52.0 + position.y*3.0);
   float voiceRipple = sin(uTime*5.2 - position.y*5.0 + aRand*8.0);
-  float faceWeight = head * smoothstep(-0.02,0.16,position.y) * (1.0 - smoothstep(0.55,0.82,abs(position.x)));
-  float jawWeight = head * smoothstep(-0.04,0.08,position.y) * (1.0-smoothstep(0.20,0.34,position.y)) * (1.0-smoothstep(0.32,0.58,abs(position.x)));
+  float faceWeight = head * (1.0 - smoothstep(0.55, 1.35, abs(position.x)));
+  float jawWeight = head * (1.0-smoothstep(-0.48,-0.22,position.y)) * smoothstep(-0.68,-0.48,position.y) * (1.0-smoothstep(0.42,0.72,abs(position.x)));
   p += n * (idleBreath + uVoice * faceWeight * (0.012 + 0.018*voiceWave));
   p.x += uVoice * faceWeight * voiceRipple * 0.010;
   p.y += uVoice * faceWeight * voiceWave * 0.008;
-  // Speech opens/closes only the lower face, not the hair, neck or shoulders.
   p.y -= uVoice * jawWeight * (0.012 + 0.012*(0.5+0.5*sin(uTime*9.0)));
   p.z += uVoice * jawWeight * voiceRipple * 0.010;
 
@@ -270,7 +273,7 @@ void main(){
   float rim = pow(1.0-abs(facing),3.0);
 
   // 5. brightness
-  float b = 0.72+key*0.10+lit*0.30+rim*0.05;
+  float b = 0.30+key*0.22+lit*1.5+rim*0.14;
   b += uVoice * (0.05 + 0.07*(0.5 + 0.5*sin(uTime*12.0+aRand*24.0))); 
   b *= mix(0.55,1.0,smoothstep(-0.3,0.25,facing));
 
@@ -287,7 +290,7 @@ void main(){
   b *= 0.92+r2*0.12;
 
   // 8. glint (leaf and visor only, on home x)
-  float gl = aPart>0.5 ? 1.0-smoothstep(0.0,0.09,abs(position.x-uGlint)) : 0.0;
+  float gl = aHead * (1.0-smoothstep(0.0,0.09,abs(position.x-uGlint)));
   b += gl*1.2;
 
   // 9. shine band
@@ -301,7 +304,7 @@ void main(){
   // 11. size
   vec4 mv = viewMatrix*vec4(pos,1.0);
   gl_Position = projectionMatrix*mv;
-  gl_PointSize = uSize*(0.82+r2*r2*0.18)/max(-mv.z,0.001);
+  gl_PointSize = uSize*(0.45+r2*r2*1.3)*(1.0+sh*0.6)/max(-mv.z,0.001);
 
   vB = clamp(b,0.55,1.18); vA = a; vPart = aPart; vGlint = gl; vShine = sh; vTone = aTone; vColor = aColor;
 }
@@ -321,15 +324,15 @@ varying vec3 vColor;
 void main(){
   float d = length(gl_PointCoord-vec2(0.5));
   if(d>0.5) discard;
-  float g = (1.0-smoothstep(0.16,0.50,d))*vA*0.94;
-  // No photo plane or photographic overlay: every visible feature is a WebGL dot.
-  // Use the supplied Elisa image only as the source for point positions and tonal detail.
-  // A restrained ivory/moss monochrome treatment matches the reference particle UI.
+  float g = smoothstep(0.50,0.20,d)*vA*0.90;
+  // Preserve Elisa's photographic tonal structure: dark hair and eyes stay dark,
+  // skin stays warm, and highlights do not bloom into a white mesh.
   vec3 source = clamp(vColor,0.0,1.0);
   float lum = dot(source,vec3(0.2126,0.7152,0.0722));
-  float detail = smoothstep(0.035,0.82,lum);
-  float ink = mix(0.12,1.0,pow(detail,0.78));
-  vec3 col = vec3(0.96,0.97,0.95) * ink * vB;
+  // Monochrome luminous-white ink: facial detail is carried by dot luminance,
+  // not by a photographic colour overlay.
+  float detail = mix(0.62,1.0,smoothstep(0.08,0.82,lum));
+  vec3 col = vec3(0.94,0.97,0.91) * detail * vB;
   col = mix(col,uCream,vShine*0.08);
   gl_FragColor = vec4(col,g);
 }
@@ -440,15 +443,34 @@ const dustMat = new THREE.ShaderMaterial({
 
 
 /* ——— build Elisa's dots from her supplied portrait + depth map ——— */
-async function loadImage(url) {
-  const img = new Image();
-  img.decoding = 'async';
-  img.src = url;
-  await img.decode();
-  return img;
+const assetProgress = { loaded:[0,0], total:[0,0] };
+function updateAssetProgress(){
+  const loaded = assetProgress.loaded.reduce((a,b)=>a+b,0);
+  const total = assetProgress.total.reduce((a,b)=>a+b,0);
+  const ratio = total > 0 ? loaded/total : Math.min(0.95, loaded/1500000);
+  setProgress(0.08 + Math.min(0.84, ratio*0.84));
+}
+async function loadImage(url, slot) {
+  const response = await fetch(url, { cache:'no-cache' });
+  if (!response.ok) throw new Error(`Could not download ${url}: ${response.status}`);
+  assetProgress.total[slot] = Number(response.headers.get('content-length')) || 0;
+  if (!response.body) {
+    const blob = await response.blob();
+    assetProgress.loaded[slot] = blob.size; assetProgress.total[slot] = blob.size; updateAssetProgress();
+    const img = new Image(); img.decoding='async'; img.src=URL.createObjectURL(blob); await img.decode(); URL.revokeObjectURL(img.src); return img;
+  }
+  const reader = response.body.getReader();
+  const chunks=[]; let received=0;
+  while(true){
+    const {done,value}=await reader.read(); if(done) break;
+    chunks.push(value); received += value.byteLength; assetProgress.loaded[slot]=received; updateAssetProgress();
+  }
+  if(!assetProgress.total[slot]) assetProgress.total[slot]=received;
+  const blob = new Blob(chunks);
+  const img = new Image(); img.decoding='async'; img.src=URL.createObjectURL(blob); await img.decode(); URL.revokeObjectURL(img.src); return img;
 }
 async function buildDotsFromPortrait() {
-  const [portrait, depthImage] = await Promise.all([loadImage(PORTRAIT_URL), loadImage(DEPTH_URL)]);
+  const [portrait, depthImage] = await Promise.all([loadImage(PORTRAIT_URL,0), loadImage(DEPTH_URL,1)]);
   const w = portrait.naturalWidth, h = portrait.naturalHeight;
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const cx = cv.getContext('2d', {willReadFrequently:true});
@@ -467,7 +489,7 @@ async function buildDotsFromPortrait() {
   if (candidates.length < 66000) throw new Error('Elisa portrait mask has too few visible pixels');
   const TOTAL=66000, VISOR=0, LEAVES=0, BODY=TOTAL;
   const P=new Float32Array(TOTAL*3), N=new Float32Array(TOTAL*3);
-  const PART=new Float32Array(TOTAL), TONE=new Float32Array(TOTAL);
+  const PART=new Float32Array(TOTAL), TONE=new Float32Array(TOTAL), HEAD=new Float32Array(TOTAL);
   const COLOR=new Float32Array(TOTAL*3);
   const RAND=new Float32Array(TOTAL);
   const widthWorld=4.20, heightWorld=4.55;
@@ -490,6 +512,10 @@ async function buildDotsFromPortrait() {
     P.set([wx/2.8,(wy+0.68)/2.8,wz/2.8],i*3);
     const nn=normalAt(px,py); N.set(nn,i*3);
     PART[i]=part;
+    // Pixel-space head mask: skull, face and upper hair rotate together;
+    // below the chin/neck joint (about 60% portrait height) remains static.
+    const headEnd = h * 0.545;
+    HEAD[i] = py <= headEnd ? 1.0 : 0.0;
     const lum=(0.2126*pixels[k]+0.7152*pixels[k+1]+0.0722*pixels[k+2])/255;
     // lift dark hair details while retaining eyes, brows, lips and facial contour.
     TONE[i]=Math.max(0.12,Math.min(1,0.18+lum*0.9));
@@ -517,13 +543,14 @@ async function buildDotsFromPortrait() {
   for(let i=0;i<TOTAL;i++){
     WORLD[i*3]=P[i*3]*2.8; WORLD[i*3+1]=P[i*3+1]*2.8-0.68; WORLD[i*3+2]=P[i*3+2]*2.8;
     SHADE[i*2]=0; SHADE[i*2+1]=0.18+TONE[i]*0.12;
-    if(PART[i]!==0){glintMin=Math.min(glintMin,WORLD[i*3]);glintMax=Math.max(glintMax,WORLD[i*3]);}
+    if(HEAD[i] > 0.5){glintMin=Math.min(glintMin,WORLD[i*3]); glintMax=Math.max(glintMax,WORLD[i*3]);}
   }
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.BufferAttribute(WORLD,3));
   g.setAttribute('aNormal',new THREE.BufferAttribute(N,3));
   g.setAttribute('aRand',new THREE.BufferAttribute(RAND,1));
   g.setAttribute('aPart',new THREE.BufferAttribute(PART,1));
+  g.setAttribute('aHead',new THREE.BufferAttribute(HEAD,1));
   g.setAttribute('aShade',new THREE.BufferAttribute(SHADE,2));
   g.setAttribute('aTone',new THREE.BufferAttribute(TONE,1));
   g.setAttribute('aColor',new THREE.BufferAttribute(COLOR,3));
@@ -564,7 +591,7 @@ function resize() {
   const worldPerPx = (2 * dist * TAN15) / h;
   uniforms.uRingRadius.value = 92 * worldPerPx;
   uniforms.uRingCenter.value.copy(TARGET);
-  uniforms.uSize.value = 22 * dpr;
+  uniforms.uSize.value = 26 * dpr;
 }
 window.addEventListener('resize', resize);
 
@@ -608,10 +635,10 @@ function frame(now) {
     let lt;
     if (pointer.active) {
       lt = pointer.hit;
-      headTarget.set(0.72 * pointer.ndc.x, 0.28 * pointer.ndc.y);
+      headTarget.set(0.5 * pointer.ndc.x, 0.18 * pointer.ndc.y);
     } else {
       lt = lightTarget.set(1.9 * Math.sin(0.45 * t), 0.5 + 0.8 * Math.cos(0.33 * t), 2.6);
-      headTarget.set(0.48 * Math.sin(0.45 * t), 0.18 * Math.cos(0.33 * t));
+      headTarget.set(0.35 * Math.sin(0.45 * t), 0.12 * Math.cos(0.33 * t));
     }
     const lightRate = 5;
     const headRate = pointer.active ? 3 : 1.5;
@@ -672,11 +699,10 @@ async function start() {
   resize();
   setProgress(0);
   try {
-    // The supplied Elisa matte and matching depth map are sampled locally to build the point cloud.
-    // There is no static portrait plane: all visible portrait detail is rendered as live WebGL points.
-    setProgress(8 / 100);
+    // Elisa's own transparent cutout and matching depth map are the only portrait sources.
+    // The dot field is built in-browser, so it cannot fall back to a random remote character.
+    setProgress(0.02);
     await new Promise((r) => requestAnimationFrame(r));
-    setProgress(32 / 100);
     const built = await buildDotsFromPortrait();
     setProgress(92 / 100);
     glintMin = built.glintMin;

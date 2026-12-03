@@ -1,0 +1,11 @@
+Elisa point-cloud update
+
+- Uses the user-approved elisa-matte.png as the portrait source (also installed as elisa-cutout.png).
+- Keeps the portrait as 66,000 live WebGL particles; no static image overlay.
+- Adds a per-particle head mask: head/face/upper hair rotate around the chin-to-neck pivot; neck, shoulders and torso remain positionally fixed.
+- Restricts idle breathing and speech/jaw response to the head/lower face.
+- Restores Noa-prompt style cursor tracking, idle head look, particle assembly, light sweep, periodic glint, and drifting dust.
+- Uses monochrome luminous-white particles with source luminance preserving facial detail.
+- Loader progress follows actual portrait/depth asset bytes where Content-Length is available.
+
+Validation: JavaScript module syntax checked with Node; ZIP archive integrity checked. WebGL shader compilation and browser runtime/visual behaviour still require testing in the user's browser.
