@@ -1,0 +1,12 @@
+ELISA PARTICLE UI — CLEAN HEAD-SWAP REPAIR
+
+What changed:
+- Replaced the old portrait source with the newly created Grecian-inspired Elisa portrait.
+- Rebuilt the depth map from that exact portrait so facial depth and lighting align.
+- Kept the live 66,000-point WebGL particle build; no static portrait overlay is used.
+- Head-only pointer/idle movement is limited to the head mask; neck, shoulders and torso stay still.
+- Restored natural warm skin, hazel-eye and brunette-hair particle colours with balanced brightness.
+- Added cache-busting asset versions so the browser fetches the new portrait and depth map.
+
+Main page: elisa-portrait.html (also mirrored in ELISA.html).
+Extract the contents of this ZIP into the app's public folder, replacing the existing public assets.

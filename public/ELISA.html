@@ -122,8 +122,8 @@ import * as THREE from 'three';
 THREE.ColorManagement.enabled = false;
 
 /* ——— constants ——— */
-const PORTRAIT_URL = '/elisa-cutout.png';
-const DEPTH_URL = '/elisa-depth.png';
+const PORTRAIT_URL = '/elisa-cutout.png?v=elisa-goddess-20261203';
+const DEPTH_URL = '/elisa-depth.png?v=elisa-goddess-20261203';
 const DOT_COUNT = 66000;
 const VISOR_COUNT = 950 + 380 + 140 + 1500 + 140; // top bar, lower edge, ends, lens, arms = 3110
 const VOX = 0.022;
@@ -590,13 +590,13 @@ function frame(now) {
     let lt;
     if (pointer.active) {
       lt = pointer.hit;
-      headTarget.set(0.5 * pointer.ndc.x, 0.18 * pointer.ndc.y);
+      headTarget.set(0.28 * pointer.ndc.x, 0.12 * pointer.ndc.y);
     } else {
       lt = lightTarget.set(1.9 * Math.sin(0.45 * t), 0.5 + 0.8 * Math.cos(0.33 * t), 2.6);
-      headTarget.set(0.35 * Math.sin(0.45 * t), 0.12 * Math.cos(0.33 * t));
+      headTarget.set(0.18 * Math.sin(0.38 * t), 0.07 * Math.cos(0.29 * t));
     }
     const lightRate = 5;
-    const headRate = pointer.active ? 3 : 1.5;
+    const headRate = pointer.active ? 3.6 : 1.25;
 
     const L = uniforms.uLight.value;
     if (reduced) {
