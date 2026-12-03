@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080b08">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <title>Elisa — Botanist of Light</title>
+  <style>
+    :root{color-scheme:dark;--bg:#080b08;--ivory:#f4f0df;--sage:#a9c79a;--line:#a9c79a55}
+    *{box-sizing:border-box}
+    html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--bg)!important}
+    body{color:var(--ivory);font-family:Georgia,"Times New Roman",serif}
+    #stage{position:fixed;inset:0;width:100vw;height:100vh;display:block;background:#080b08}
+    .grain{position:fixed;inset:-40%;pointer-events:none;opacity:.025;mix-blend-mode:screen;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 1.2s steps(4) infinite}
+    @keyframes grain{0%{transform:translate(0,0)}50%{transform:translate(1%,-1%)}100%{transform:translate(0,0)}}
+    .brand{position:fixed;top:20px;left:28px;z-index:3;color:#a9c79a;font:10px Arial,sans-serif;letter-spacing:.38em;pointer-events:none;text-shadow:0 0 12px #a9c79a55}
+    .brand b{display:block;margin-top:3px;color:#eee8d7;font:25px Georgia,serif;letter-spacing:0}
+    .clock{position:fixed;top:20px;right:28px;z-index:3;min-width:174px;text-align:right;color:#a9c79a;font:9px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.17em;text-shadow:0 0 12px #a9c79a44;pointer-events:none}
+    .clock .time{display:block;color:#f4f0df;font-size:19px;letter-spacing:.12em;font-weight:500}
+    .clock .date{display:block;color:#a9c79a;font-size:9px;letter-spacing:.16em}
+    .clock .status{display:block;color:#71836b;font-size:8px;letter-spacing:.2em;margin-top:3px}
+    .caption{position:fixed;left:4vw;bottom:5vh;z-index:3;color:#e9e2cf;font:13px Arial,sans-serif;pointer-events:none;letter-spacing:.04em}
+    .tag{position:fixed;right:4vw;bottom:5vh;z-index:3;color:#aab99a;font:12px Arial,sans-serif;pointer-events:none;letter-spacing:.05em}
+    .loader{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:#080b08;transition:opacity 1.2s ease}
+    .loader.done{opacity:0;pointer-events:none}
+    .ring{width:92px;height:92px;border:1px solid #60705b;border-top-color:#f4f0df;border-radius:50%;display:grid;place-items:center;color:#f4f0df;font:12px ui-monospace,monospace;letter-spacing:.08em;box-shadow:0 0 28px #d9e8c411}
+    #error{display:none;position:fixed;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,540px);padding:18px 20px;border:1px solid #a9c79a66;border-radius:8px;background:#0b100bf2;color:#eee8d7;font:13px/1.5 Arial,sans-serif;text-align:center}
+    #error.show{display:block}
+    @media(max-width:600px){.brand{top:14px;left:16px}.clock{top:14px;right:16px;min-width:130px}.clock .time{font-size:16px}.caption{bottom:20px;left:16px;font-size:11px}.tag{bottom:20px;right:16px;font-size:10px}}
+  </style>
+</head>
+<body>
+  <canvas id="stage" aria-label="Elisa, a botanist solving a living puzzle"></canvas>
+  <div class="grain"></div>
+  <div class="brand">E · L · I · S · A<b>Elisa.</b></div>
+  <div class="clock" aria-label="Local date and time"><span class="time" id="clockTime">--:--:--</span><span class="date" id="clockDate">LOADING DATE</span><span class="status">ELISA SYSTEM · ONLINE</span></div>
+  <div class="caption">Grows quiet things with AI</div>
+  <div class="tag">A botanist made of light</div>
+  <div class="loader" id="loader"><div class="ring" id="count">0%</div></div>
+  <div id="error" role="alert"></div>
+<script src="three.min.js"></script>
+<script>
+(() => {
+  'use strict';
+  // Elisa, a stylised botanist, solves a holographic leaf-and-root puzzle.
+  // She reaches for each tile with her right or left hand, carries it to its slot and
+  // places it. When the board is solved the glow rises and she gives a small nod.
+  // Her head turns toward the cursor when idle and toward her hands while she works.
+  const canvas=document.getElementById('stage');
+  const countEl=document.getElementById('count');
+  const loader=document.getElementById('loader');
+  const errorEl=document.getElementById('error');
+  const clockTime=document.getElementById('clockTime');
+  const clockDate=document.getElementById('clockDate');
+
+  function updateClock(){
+    const now=new Date();
+    clockTime.textContent=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(now);
+    clockDate.textContent=new Intl.DateTimeFormat(undefined,{weekday:'short',day:'2-digit',month:'short',year:'numeric'}).format(now).toUpperCase();
+  }
+  updateClock(); setInterval(updateClock,1000);
+  function showError(message){
+    errorEl.textContent=message; errorEl.classList.add('show');
+    countEl.textContent='ERROR'; console.error('[Elisa]',message);
+  }
+  const clamp01=v=>Math.max(0,Math.min(1,v));
+  const easeInOut=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+
+  if(!window.THREE){showError('Three.js did not load. Keep three.min.js in the same folder as this page.');return;}
+  const T=window.THREE;
+
+  // ---------- renderer, camera, lights ----------
+  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.setClearColor(0x080b08,1);
+  renderer.outputEncoding=T.sRGBEncoding;
+  renderer.toneMapping=T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.02;
+  const scene=new T.Scene();
+  const camera=new T.PerspectiveCamera(28,1,0.1,60);
+  function fitCamera(){
+    const w=window.innerWidth,h=window.innerHeight,a=w/h;
+    renderer.setSize(w,h,false);
+    camera.aspect=a;
+    camera.position.set(0,0.12,a<0.8?9.4:7.2);
+    camera.lookAt(0,0.0,0);
+    camera.updateProjectionMatrix();
+  }
+  fitCamera();
+  window.addEventListener('resize',fitCamera,{passive:true});
+
+  scene.add(new T.HemisphereLight(0xdfe9d6,0x0b120c,0.6));
+  const key=new T.DirectionalLight(0xfff1dc,1.1); key.position.set(-3,4,5); scene.add(key);
+  const rim=new T.DirectionalLight(0x9cc7a2,1.0); rim.position.set(4,2,-4); scene.add(rim);
+  const boardLight=new T.PointLight(0x9cc7a2,0.5,4); boardLight.position.set(0,-0.3,1.5); scene.add(boardLight);
+
+  // ---------- materials ----------
+  const skin=new T.MeshStandardMaterial({color:0xa86f4c,roughness:0.62,metalness:0});
+  const skinDark=new T.MeshStandardMaterial({color:0x8c5a3c,roughness:0.6});
+  const linen=new T.MeshStandardMaterial({color:0xb9ad94,roughness:0.92,metalness:0});
+  const hairMat=new T.MeshStandardMaterial({color:0x2a1a12,roughness:0.42,metalness:0.05});
+  const eyeMat=new T.MeshStandardMaterial({color:0x17100c,roughness:0.3});
+  const lipMat=new T.MeshStandardMaterial({color:0x9b4b4b,roughness:0.5});
+  const sageMat=new T.MeshStandardMaterial({color:0x7fa58a,roughness:0.5,emissive:0x1d3a24,emissiveIntensity:0.6});
+  const lensMat=new T.MeshStandardMaterial({color:0x2e4a38,roughness:0.08,metalness:0.1,transparent:true,opacity:0.55,side:T.DoubleSide,depthWrite:false});
+
+  // ---------- character ----------
+  const bust=new T.Group(); scene.add(bust);
+
+  // bust profile: rounded shoulders falling to a broad chest, turned on a lathe
+  const prof=[[0.001,-0.22],[0.14,-0.26],[0.3,-0.32],[0.46,-0.42],[0.55,-0.6],[0.6,-0.9],[0.64,-1.25],[0.7,-1.6]].map(([x,y])=>new T.Vector2(x,y));
+  const torsoGeo=new T.LatheGeometry(prof,64);
+  const torso=new T.Mesh(torsoGeo,linen);
+  torso.scale.set(1,1,0.6); torso.position.set(0,0,0); bust.add(torso);
+
+  // open pointed collar: two linen wedges that fold away from the neck
+  function wedge(side){
+    const s=new T.Shape();
+    s.moveTo(0,0); s.lineTo(0.2*side,0.05); s.lineTo(0.02*side,-0.34); s.lineTo(0,0);
+    const g=new T.ExtrudeGeometry(s,{depth:0.02,bevelEnabled:false});
+    const m=new T.Mesh(g,linen); m.position.set(0.02*side,-0.42,0.2); m.rotation.y=-0.25*side; m.scale.set(0.6,0.6,1); return m;
+  }
+  bust.add(wedge(1)); bust.add(wedge(-1));
+
+  // The head group pivots at the neck so the head can turn.
+  const HY=0.35;
+  const headPivot=new T.Group(); headPivot.position.set(0,HY,0); bust.add(headPivot);
+  const hp=(x,y,z)=>[x,y-HY,z];
+  const at=(obj,x,y,z)=>{obj.position.set(...hp(x,y,z));headPivot.add(obj);return obj;};
+
+  const neck=new T.Mesh(new T.CylinderGeometry(0.12,0.14,0.7,32),skin);
+  neck.position.set(0,0.02,0); bust.add(neck);
+
+  const head=new T.Mesh(new T.SphereGeometry(0.42,64,48),skin);
+  head.scale.set(0.86,1.05,0.95); at(head,0,0.85,0);
+
+  const hairCap=new T.Mesh(new T.SphereGeometry(0.46,64,48,0,Math.PI*2,0,Math.PI*0.46),hairMat);
+  hairCap.scale.set(0.9,1.08,1.0); at(hairCap,0,0.95,-0.04);
+
+  const bun=new T.Mesh(new T.SphereGeometry(0.17,32,24),hairMat); at(bun,0.02,1.22,-0.3);
+  const bunWrap=new T.Mesh(new T.TorusGeometry(0.15,0.035,16,40),hairMat);
+  bunWrap.rotation.x=Math.PI/2.3; at(bunWrap,0.02,1.2,-0.3);
+
+  // loose strands framing the face
+  const strands=new T.Group(); headPivot.add(strands);
+  const strandMeshes=[];
+  for(const side of [-1,1]){
+    for(let i=0;i<4;i++){
+      const pts=[];
+      const off=0.02*i;
+      for(let k=0;k<=10;k++){
+        const t=k/10;
+        pts.push(new T.Vector3(side*(0.37+off*(1-t))+side*0.05*Math.sin(t*2+i), 0.9-t*0.58, 0.12+0.05*t-0.02*i));
+      }
+      const curve=new T.CatmullRomCurve3(pts);
+      const tube=new T.Mesh(new T.TubeGeometry(curve,24,0.008,8,false),hairMat);
+      tube.userData.phase=i*0.7+(side>0?1.2:0);
+      strands.add(tube); strandMeshes.push(tube);
+    }
+  }
+
+  // leaf sprig tucked into the right side of the bun
+  const sprig=new T.Group(); at(sprig,0.2,1.3,-0.08);
+  const leaves=[];
+  const leafSpecs=[[0.0,0.2,0.4],[0.5,0.35,-0.2],[-0.4,0.3,0.5],[0.9,0.55,-0.4],[-0.2,0.6,0.2]];
+  leafSpecs.forEach(([rz,ty,rx],i)=>{
+    const leaf=new T.Mesh(new T.SphereGeometry(0.1,16,12),sageMat.clone());
+    leaf.scale.set(0.34,1.3,0.5);
+    leaf.position.set(Math.sin(rz)*0.08,ty*0.12,0);
+    leaf.rotation.set(rx,0,rz);
+    sprig.add(leaf); leaves.push(leaf);
+  });
+  const stem=new T.Mesh(new T.CylinderGeometry(0.01,0.012,0.36,8),hairMat);
+  stem.position.set(0,0.1,0); stem.rotation.z=0.2; sprig.add(stem);
+  headPivot.add(sprig);
+
+  // visor: a wraparound band with a faint sage lens
+  const visor=new T.Group(); at(visor,0,0.93,0);
+  const lens=new T.Mesh(new T.CylinderGeometry(0.44,0.44,0.12,64,1,true,-1.2,2.4),lensMat);
+  lens.scale.set(0.9,1,0.98); visor.add(lens);
+  const rimMat=new T.MeshStandardMaterial({color:0x1b221c,roughness:0.5,metalness:0.2});
+  const rimArc=new T.Mesh(new T.TorusGeometry(0.4,0.012,8,64,2.4),rimMat);
+  rimArc.rotation.set(Math.PI/2,0,-1.2+Math.PI/2); rimArc.scale.set(0.9,0.98,1); visor.add(rimArc);
+  // glint that sweeps across the lens
+  const glintCanvas=document.createElement('canvas'); glintCanvas.width=256; glintCanvas.height=16;
+  const gctx=glintCanvas.getContext('2d');
+  const gg=gctx.createLinearGradient(0,0,256,0);
+  gg.addColorStop(0,'rgba(190,230,200,0)'); gg.addColorStop(0.5,'rgba(190,230,200,0.9)'); gg.addColorStop(1,'rgba(190,230,200,0)');
+  gctx.fillStyle=gg; gctx.fillRect(0,0,256,16);
+  const glintTex=new T.CanvasTexture(glintCanvas);
+  const glint=new T.Mesh(new T.PlaneGeometry(0.5,0.1),new T.MeshBasicMaterial({map:glintTex,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}));
+  glint.position.set(0,0,0.42); visor.add(glint);
+
+  // eyes sit just behind the lens
+  const eyeL=new T.Mesh(new T.SphereGeometry(0.035,20,16),eyeMat);
+  const eyeR=eyeL.clone();
+  at(eyeL,-0.15,0.92,0.36); at(eyeR,0.15,0.92,0.36);
+  // soft lips
+  const mouth=new T.Mesh(new T.SphereGeometry(0.06,20,14),lipMat);
+  mouth.scale.set(1.6,0.35,0.6); at(mouth,0,0.62,0.37);
+
+  // ---------- arms ----------
+  const SHOULDER={R:new T.Vector3(0.55,-0.42,0.05),L:new T.Vector3(-0.55,-0.42,0.05)};
+  const REST={R:new T.Vector3(0.45,-1.05,0.5),L:new T.Vector3(-0.45,-1.05,0.5)};
+  const L1=0.6, L2=0.58;
+  const Y_AXIS=new T.Vector3(0,1,0);
+  function limb(radius,color){
+    const m=new T.Mesh(new T.CylinderGeometry(radius,radius,1,20),color); bust.add(m); return m;
+  }
+  const arms={
+    R:{upper:limb(0.1,linen),fore:limb(0.085,linen),hand:new T.Mesh(new T.SphereGeometry(0.085,24,16),skin),pos:REST.R.clone(),elbow:new T.Vector3()},
+    L:{upper:limb(0.1,linen),fore:limb(0.085,linen),hand:new T.Mesh(new T.SphereGeometry(0.085,24,16),skin),pos:REST.L.clone(),elbow:new T.Vector3()}
+  };
+  arms.R.hand.scale.set(0.9,1.1,0.6); arms.L.hand.scale.set(0.9,1.1,0.6);
+  bust.add(arms.R.hand); bust.add(arms.L.hand);
+
+  function setLimb(mesh,a,b){
+    const dir=b.clone().sub(a); const len=dir.length();
+    mesh.position.copy(a).addScaledVector(dir,0.5);
+    mesh.quaternion.setFromUnitVectors(Y_AXIS,dir.normalize());
+    mesh.scale.set(1,len,1);
+  }
+  function solveArm(side,target){
+    const S=SHOULDER[side];
+    const dir=target.clone().sub(S); let d=dir.length();
+    const maxD=L1+L2-0.001;
+    if(d>maxD){dir.setLength(maxD); d=maxD;}
+    const u=dir.clone().normalize();
+    const a=(L1*L1-L2*L2+d*d)/(2*d);
+    const h=Math.sqrt(Math.max(0,L1*L1-a*a));
+    const base=S.clone().addScaledVector(u,a);
+    const outward=side==='R'?1:-1;
+    const bias=new T.Vector3(outward*0.7,-0.9,-0.2);
+    bias.addScaledVector(u,-bias.dot(u)).normalize();
+    const elbow=base.addScaledVector(bias,h);
+    const hand=S.clone().addScaledVector(u,d);
+    return {elbow,hand};
+  }
+
+  // ---------- holographic board ----------
+  const BOARD={cx:0,cy:-0.55,cz:0.8,w:1.9,h:1.2};
+  const bc=document.createElement('canvas'); bc.width=1024; bc.height=640;
+  const bctx=bc.getContext('2d');
+  const boardTex=new T.CanvasTexture(bc);
+  const boardMat=new T.MeshBasicMaterial({map:boardTex,transparent:true,opacity:0.6,blending:T.AdditiveBlending,depthWrite:false});
+  const boardMesh=new T.Mesh(new T.PlaneGeometry(BOARD.w,BOARD.h),boardMat);
+  boardMesh.position.set(BOARD.cx,BOARD.cy,BOARD.cz); scene.add(boardMesh);
+
+  const SLOTS=[
+    {x:-0.45,y:0.25,type:'leaf',filled:false},
+    {x:0.45,y:0.25,type:'root',filled:false},
+    {x:-0.45,y:-0.25,type:'root',filled:false},
+    {x:0.45,y:-0.25,type:'leaf',filled:false}
+  ];
+  const pxX=x=>512+x*(1024/BOARD.w), pxY=y=>320-y*(640/BOARD.h);
+  let boardGlow=0;
+  function drawBoard(){
+    bctx.clearRect(0,0,1024,640);
+    bctx.strokeStyle='rgba(169,199,154,0.16)'; bctx.lineWidth=1;
+    for(let x=0;x<=1024;x+=64){bctx.beginPath();bctx.moveTo(x,0);bctx.lineTo(x,640);bctx.stroke();}
+    for(let y=0;y<=640;y+=64){bctx.beginPath();bctx.moveTo(0,y);bctx.lineTo(1024,y);bctx.stroke();}
+    const g=0.35+boardGlow*0.5;
+    SLOTS.forEach(s=>{
+      const cx=pxX(s.x), cy=pxY(s.y), w=250, h=150;
+      bctx.lineWidth=3;
+      bctx.strokeStyle=`rgba(169,199,154,${0.5+g*0.4})`;
+      bctx.strokeRect(cx-w/2,cy-h/2,w,h);
+      if(s.filled){
+        bctx.fillStyle=`rgba(169,199,154,${0.12+g*0.2})`;
+        bctx.fillRect(cx-w/2,cy-h/2,w,h);
+        // a small leaf or root mark in the filled slot
+        bctx.strokeStyle='rgba(235,240,220,0.9)'; bctx.lineWidth=4;
+        if(s.type==='leaf'){
+          bctx.beginPath(); bctx.ellipse(cx,cy,34,18,0.4,0,Math.PI*2); bctx.stroke();
+          bctx.beginPath(); bctx.moveTo(cx-34,cy+14); bctx.lineTo(cx+34,cy-14); bctx.stroke();
+        }else{
+          bctx.beginPath(); bctx.moveTo(cx,cy-40); bctx.lineTo(cx,cy+30); bctx.stroke();
+          bctx.beginPath(); bctx.moveTo(cx,cy-6); bctx.lineTo(cx-22,cy-22); bctx.moveTo(cx,cy+6); bctx.lineTo(cx+22,cy-6); bctx.stroke();
+        }
+      }
+    });
+    boardTex.needsUpdate=true;
+  }
+  drawBoard();
+
+  // ---------- puzzle tiles ----------
+  const tileGeo=new T.BoxGeometry(0.42,0.26,0.04);
+  const leafTileMat=new T.MeshStandardMaterial({color:0x6d937a,emissive:0x1f4029,emissiveIntensity:0.5,roughness:0.4});
+  const rootTileMat=new T.MeshStandardMaterial({color:0xb8aa8e,emissive:0x3a3019,emissiveIntensity:0.4,roughness:0.4});
+  const TILE_SPECS=[
+    {type:'leaf',start:{x:1.2,y:0.25},slot:0,hand:'R'},
+    {type:'root',start:{x:-1.2,y:0.25},slot:1,hand:'L'},
+    {type:'root',start:{x:1.2,y:-0.3},slot:2,hand:'R'},
+    {type:'leaf',start:{x:-1.2,y:-0.3},slot:3,hand:'L'}
+  ];
+  const tiles=TILE_SPECS.map(spec=>{
+    const m=new T.Mesh(tileGeo,spec.type==='leaf'?leafTileMat:rootTileMat);
+    scene.add(m);
+    return {mesh:m,spec};
+  });
+  const boardPoint=(x,y,z=0)=>new T.Vector3(BOARD.cx+x,BOARD.cy+y,BOARD.cz+z);
+  function resetTiles(){
+    tiles.forEach(t=>{
+      const p=boardPoint(t.spec.start.x,t.spec.start.y,0.06);
+      t.mesh.position.copy(p); t.mesh.rotation.set(0,0,0);
+      t.mesh.visible=true;
+    });
+    SLOTS.forEach(s=>s.filled=false);
+  }
+  resetTiles();
+
+  // ---------- sequence: reach, grab, carry, place, celebrate, reset ----------
+  const STEPS=[];
+  for(let i=0;i<TILE_SPECS.length;i++){
+    STEPS.push({k:'reach',i,dur:1.0});
+    STEPS.push({k:'grab',i,dur:0.35});
+    STEPS.push({k:'carry',i,dur:1.1});
+    STEPS.push({k:'place',i,dur:0.45});
+  }
+  STEPS.push({k:'celebrate',dur:3.4});
+  STEPS.push({k:'reset',dur:1.6});
+  STEPS.push({k:'rest',dur:1.2});
+  let stepIndex=0, stepTime=0;
+
+  // ---------- dust ----------
+  const DUST=260;
+  const dustPos=new Float32Array(DUST*3);
+  for(let i=0;i<DUST;i++){
+    dustPos[i*3]=(Math.random()-0.5)*6; dustPos[i*3+1]=(Math.random()-0.5)*4; dustPos[i*3+2]=(Math.random()-0.5)*3;
+  }
+  const dustGeo=new T.BufferGeometry(); dustGeo.setAttribute('position',new T.BufferAttribute(dustPos,3));
+  const dust=new T.Points(dustGeo,new T.PointsMaterial({color:0xcfe3c4,size:0.025,transparent:true,opacity:0.5,depthWrite:false,sizeAttenuation:true}));
+  scene.add(dust);
+
+  // ---------- state ----------
+  const handPos={R:REST.R.clone(),L:REST.L.clone()};
+  const headLook=new T.Vector2(0,0), headTarget=new T.Vector2(0,0);
+  let pointerX=0,pointerY=0,tPX=0,tPY=0;
+  let nextBlink=2.4,blinkStart=-1,blink=0;
+  let nod=0, celebrateAmt=0;
+  let lastNow=performance.now(), startNow=performance.now();
+  let intro=0;
+
+  window.addEventListener('pointermove',e=>{
+    tPX=Math.max(-1,Math.min(1,e.clientX/window.innerWidth*2-1));
+    tPY=Math.max(-1,Math.min(1,e.clientY/window.innerHeight*2-1));
+  },{passive:true});
+  window.addEventListener('pointerleave',()=>{tPX=0;tPY=0});
+
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();showError('Graphics context paused. Reload this page to restart Elisa.')},{passive:false});
+
+  function currentTarget(step){
+    if(!step) return null;
+    if(step.k==='reach'||step.k==='grab'){
+      const t=tiles[step.i];
+      return {hand:TILE_SPECS[step.i].hand,point:t.mesh.position.clone().add(new T.Vector3(0,0,0.14))};
+    }
+    if(step.k==='carry'||step.k==='place'){
+      const spec=TILE_SPECS[step.i];
+      const s=SLOTS[spec.slot];
+      const p=boardPoint(s.x,s.y,0.14);
+      return {hand:spec.hand,point:p};
+    }
+    return null;
+  }
+
+  function updateSequence(dt){
+    stepTime+=dt;
+    let step=STEPS[stepIndex];
+    if(stepTime>=step.dur){
+      stepTime-=step.dur;
+      stepIndex=(stepIndex+1)%STEPS.length;
+      step=STEPS[stepIndex];
+      if(step.k==='reach'){
+        // nothing special: next tile
+      }
+      if(step.k==='reset'){ /* tiles return to start below */ }
+    }
+    const p=clamp01(stepTime/step.dur);
+    const ep=easeInOut(p);
+    celebrateAmt+=((step.k==='celebrate'?1:0)-celebrateAmt)*Math.min(1,dt*3);
+
+    // Tile carry motion and hand targets
+    const tgt=currentTarget(step);
+    if(step.k==='carry'){
+      const spec=TILE_SPECS[step.i];
+      const tile=tiles[step.i];
+      const from=boardPoint(spec.start.x,spec.start.y,0.06);
+      const to=boardPoint(SLOTS[spec.slot].x,SLOTS[spec.slot].y,0.14);
+      const lift=Math.sin(Math.PI*ep)*0.28;
+      const pos=from.clone().lerp(to,ep);
+      pos.z+=0.12*Math.sin(Math.PI*ep); pos.y+=lift*0.4;
+      tile.mesh.position.copy(pos);
+      tile.mesh.rotation.z=(1-ep)*0.2*(spec.hand==='R'?-1:1);
+    }
+    if(step.k==='grab'){
+      const tile=tiles[step.i];
+      if(ep>0.5)tile.mesh.position.lerp(handPos[TILE_SPECS[step.i].hand].clone().add(new T.Vector3(0,0,0.1)),0.2);
+    }
+    if(step.k==='place'){
+      const spec=TILE_SPECS[step.i];
+      const tile=tiles[step.i];
+      const to=boardPoint(SLOTS[spec.slot].x,SLOTS[spec.slot].y,0.03);
+      tile.mesh.position.lerp(to,ep*0.5);
+      if(p>=0.99&&!SLOTS[spec.slot].filled){
+        SLOTS[spec.slot].filled=true;
+        tile.mesh.position.copy(to);
+        tile.mesh.rotation.z=0;
+        drawBoard();
+      }
+    }
+    if(step.k==='reset'){
+      // tiles drift back to their starting spots
+      tiles.forEach(t=>{
+        const start=boardPoint(t.spec.start.x,t.spec.start.y,0.06);
+        t.mesh.position.lerp(start,Math.min(1,dt*2.4));
+        t.mesh.rotation.z*=0.9;
+      });
+      SLOTS.forEach(s=>{if(s.filled){s.filled=false}});
+      drawBoard();
+    }
+    if(step.k==='rest'){
+      tiles.forEach(t=>{t.mesh.position.copy(boardPoint(t.spec.start.x,t.spec.start.y,0.06));});
+    }
+
+    // Hands: move toward the target point, or rest on the lap.
+    const restFor={R:REST.R,L:REST.L};
+    ['R','L'].forEach(side=>{
+      let goal=restFor[side];
+      if(tgt&&tgt.hand===side) goal=tgt.point;
+      if(step.k==='carry'||step.k==='place'){
+        if(tgt&&tgt.hand===side){
+          const idx=TILE_SPECS.findIndex(s=>s.hand===side&&TILE_SPECS.indexOf(s)===step.i);
+        }
+      }
+      handPos[side].lerp(goal,1-Math.exp(-dt*7));
+      const r=solveArm(side,handPos[side]);
+      arms[side].elbow.copy(r.elbow);
+      arms[side].pos.copy(r.hand);
+      setLimb(arms[side].upper,SHOULDER[side],r.elbow);
+      setLimb(arms[side].fore,r.elbow,r.hand);
+      arms[side].hand.position.copy(r.hand).add(new T.Vector3(0,0,0.02));
+      // A carried tile rides with its hand.
+      tiles.forEach(t=>{
+        if(t.spec.hand===side&&(step.k==='grab'||step.k==='carry')&&TILE_SPECS.indexOf(t.spec)===step.i){
+          // position set by carry/grab logic above
+        }
+      });
+    });
+
+    // Board glow rises when the board is solved.
+    const filledCount=SLOTS.filter(s=>s.filled).length;
+    const targetGlow=(filledCount/SLOTS.length)*0.5+celebrateAmt*0.5;
+    boardGlow+=(targetGlow-boardGlow)*Math.min(1,dt*2);
+    boardMat.opacity=0.5+boardGlow*0.4;
+    boardLight.intensity=0.5+boardGlow*1.2;
+    leafTileMat.emissiveIntensity=0.7+celebrateAmt*0.8;
+    rootTileMat.emissiveIntensity=0.6+celebrateAmt*0.6;
+    if(step.k==='celebrate'){ nod=Math.sin(Math.PI*ep)*0.14; } else { nod*=0.92; }
+    drawBoard();
+  }
+
+  function updateHead(dt,t){
+    let tx=pointerX*0.35, ty=-pointerY*0.2;
+    const step=STEPS[stepIndex];
+    const tgt=currentTarget(step);
+    if(tgt&&step.k!=='celebrate'){
+      const v=tgt.point.clone().sub(new T.Vector3(0,0.9,0.5));
+      tx=clamp01(0.5+v.x*0.3)*0.7-0.35;
+      ty=-v.y*0.15;
+    }
+    // Looking at the work with a small weight, cursor otherwise
+    const k=1-Math.exp(-dt*4);
+    headTarget.set(tx,ty);
+    headLook.lerp(headTarget,k);
+    headPivot.rotation.y=headLook.x+0.04*Math.sin(t*0.5);
+    headPivot.rotation.x=headLook.y*0.6+nod+0.02*Math.sin(t*0.7);
+    headPivot.rotation.z=0.03*Math.sin(t*0.5+0.7)+0.01*Math.sin(t*1.3);
+  }
+
+  function updateAlive(dt,t){
+    // breathing: torso and shoulders rise slightly
+    const breath=Math.sin(t*1.05);
+    torso.scale.y=1+0.012*breath;
+    // loose strands sway
+    strandMeshes.forEach(m=>{m.rotation.z=0.03*Math.sin(t*0.8+m.userData.phase);});
+    // leaves rustle
+    leaves.forEach((l,i)=>{l.rotation.z+= (0.04*Math.sin(t*0.9+i)-0) *0.0; });
+    sprig.rotation.z=0.04*Math.sin(t*0.7)+0.02*Math.sin(t*1.9);
+    // blink
+    if(blinkStart<0&&t>nextBlink)blinkStart=t;
+    if(blinkStart>=0){
+      const k=(t-blinkStart)/0.26;
+      if(k>=1){blinkStart=-1;nextBlink=t+3+Math.random()*3;blink=0;}
+      else blink=Math.sin(Math.PI*k);
+    }
+    const sq=1-blink*0.9;
+    eyeL.scale.set(1,sq,1); eyeR.scale.set(1,sq,1);
+    // visor glint sweeps across every ~7 seconds, and faster when solved
+    const period=7;
+    const gp=((t%period)/2.4);
+    if(gp<1){glint.position.x=-0.32+0.64*easeInOut(gp); glint.material.opacity=Math.sin(Math.PI*gp)*0.8;}
+    else glint.material.opacity=0;
+    // leaves glow a little when solved
+    leaves.forEach(l=>{l.material.emissiveIntensity=0.6+celebrateAmt*0.8;});
+    // dust drifts upward through the room
+    const pos=dustGeo.attributes.position;
+    for(let i=0;i<DUST;i++){
+      let y=pos.getY(i)+dt*(0.03+(i%5)*0.006);
+      if(y>2)y-=4;
+      pos.setY(i,y);
+      pos.setX(i,pos.getX(i)+Math.sin(t*0.3+i)*dt*0.01);
+    }
+    pos.needsUpdate=true;
+  }
+
+  function frame(now){
+    const dt=Math.min(0.05,(now-lastNow)/1000); lastNow=now;
+    const t=(now-startNow)/1000;
+    pointerX+=(tPX-pointerX)*0.05; pointerY+=(tPY-pointerY)*0.05;
+    intro=clamp01(t/2.4);
+    const eIntro=1-Math.pow(1-intro,3);
+    bust.scale.setScalar(0.94+0.06*eIntro);
+    bust.position.y=-0.06*(1-eIntro);
+    updateSequence(dt);
+    updateHead(dt,t);
+    updateAlive(dt,t);
+    renderer.render(scene,camera);
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- start ----------
+  let pct=0;
+  const loadTimer=setInterval(()=>{
+    pct=Math.min(100,pct+12+Math.random()*10);
+    countEl.textContent=Math.round(pct)+'%';
+    if(pct>=100){
+      clearInterval(loadTimer);
+      setTimeout(()=>loader.classList.add('done'),250);
+      startNow=performance.now(); lastNow=startNow;
+      requestAnimationFrame(frame);
+    }
+  },110);
+})();
+</script>
+</body>
+</html>
