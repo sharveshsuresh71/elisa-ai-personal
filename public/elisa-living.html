@@ -63,15 +63,14 @@
    *   2  White blob       → particles use the portrait's OWN colours (no luminance tint,
    *                         no additive blending), laid over a solid, opaque photo layer.
    *                         The backdrop is cut out using the depth silhouette.
-   *   3  Voice reaction   → a smoothed envelope + spring drives jaw, lips, brows,
-   *                         a soft particle ripple from the mouth, and a tiny nod.
-   *   4  Dim              → full-strength colour, gentle depth lighting (never darkens
-   *                         below 0.9x), no dark overlay, no transparency on the photo.
-   *   5  Body moves       → motion is weighted by a head mask that is exactly 0 below the
-   *                         neck. Shoulders/torso have no animation at all.
+   *   3  Voice reaction   → voice envelope drives the existing particle ripple only.
+   *   4  Dim              → gentle depth lighting and original portrait colour are retained.
+   *   5  Rigid portrait    → the source portrait, hair, neck and shoulders never deform;
+   *                         only the iris/pupil regions receive the independent gaze offset.
    * ========================================================================== */
   const ASSETS = { matte:'elisa-matte.png', depth:'elisa-depth.png', hair:'elisa-hair.png' };
-  const IMG_W = 1327, IMG_H = 1440;
+  // The supplied matte/depth pair is 1200×1308; hair is resampled to this UV canvas.
+  const IMG_W = 1200, IMG_H = 1308;
   const PARTICLES = 52000, DUST = 220;
   const GRID_X = 166, GRID_Y = 180;
   const Z_SCALE = 95, Z_BASE = 0.30;                 // depth map → pixels of relief
@@ -95,50 +94,22 @@
   const DEFORM = `
     precision highp float;
     const vec2 IMG = vec2(${IMG_W}.0, ${IMG_H}.0);
-    const vec2 PIVOT = vec2(650.0, 880.0);      // base of the neck: the head turns about this point
-    const vec2 CENTER = vec2(700.0, 560.0);     // perspective centre (middle of the face)
-    uniform float uTime, uJaw, uBrow, uYaw, uPitch, uRoll, uNod;
-
-    // 1 on the head and hair crown, fading to exactly 0 at the neck. Torso/shoulders = 0.
+    uniform float uTime;
+    const vec2 CENTER = vec2(633.0, 509.0);
     float sq(float x){ return x*x; }
     float headW(vec2 p){
-      vec2 d = (p - vec2(700.0, 520.0)) / vec2(480.0, 600.0);
+      vec2 d = (p - vec2(633.0, 472.0)) / vec2(434.0, 545.0);
       float w = 1.0 - smoothstep(0.80, 1.15, length(d));
-      return w * (1.0 - smoothstep(830.0, 950.0, p.y));
+      return w * (1.0 - smoothstep(753.0, 862.0, p.y));
     }
-    // returns final position in image pixels (xy) and relief depth (z)
+    // The portrait mesh is deliberately rigid. Only particle vertices pass a
+    // non-zero offset; voice and idle animation never deform the source portrait.
     vec3 deform(vec2 p, float z, float hair, vec3 off){
-      float hw = headW(p);
-      vec2 q = p;
-
-      // --- face-local reactions (all vanish outside the face) ---------------
-      float faceX = smoothstep(560.0, 610.0, p.x) * (1.0 - smoothstep(820.0, 875.0, p.x));
-      float jawY  = smoothstep(650.0, 710.0, p.y) * (1.0 - smoothstep(760.0, 850.0, p.y));
-      float jaw   = faceX * jawY * exp(-sq((p.y-740.0)/150.0));
-      float lip   = exp(-sq((p.x-745.0)/115.0)) * smoothstep(636.0, 656.0, p.y) * (1.0 - smoothstep(678.0, 720.0, p.y));
-      q.y += uJaw * (17.0*jaw + 8.0*lip);
-      q.x += uJaw * 1.5 * lip * sin(uTime*7.0);                    // faint lip tremble while speaking
-      float brow = exp(-sq((p.x-620.0)/75.0) - sq((p.y-423.0)/34.0))
-                 + exp(-sq((p.x-790.0)/75.0) - sq((p.y-378.0)/34.0));
-      q.y -= uBrow * 6.0 * brow;
-
-      // --- hair strands drift a little; never near the shoulders -------------
-      float hairZone = 1.0 - smoothstep(900.0, 1150.0, p.y);
-      q.x += hair * hairZone * (1.6*sin(uTime*0.8 + p.y*0.006) + 0.8*sin(uTime*1.7 + p.y*0.013 + p.x*0.01));
-      q.y += hair * hairZone * 0.7*sin(uTime*1.1 + p.x*0.01);
-
-      // --- rigid head turn about the neck (3D) --------------------------------
-      vec3 v = vec3(q - PIVOT, z + off.z + 100.0) + vec3(off.xy, 0.0);
-      float cr = cos(uRoll), sr = sin(uRoll);  v.xy = vec2(cr*v.x - sr*v.y, sr*v.x + cr*v.y);
-      float cy = cos(uYaw),  sy = sin(uYaw);   v = vec3(cy*v.x + sy*v.z, v.y, -sy*v.x + cy*v.z);
-      float cp = cos(uPitch), sp = sin(uPitch); v = vec3(v.x, cp*v.y - sp*v.z, sp*v.y + cp*v.z);
-      v.y += uNod;
-      vec3 rotated = vec3(v.xy + PIVOT, v.z - 100.0);
-      vec3 P = mix(vec3(q, z + off.z) + vec3(off.xy, 0.0), rotated, hw);
-
-      // --- weak perspective so depth is visible as parallax ---------------------
-      float s = 1.0 + P.z * 0.0009;
-      P.xy = CENTER + (P.xy - CENTER) * s;
+      vec3 P = vec3(p + off.xy, z + off.z);
+      // Keep the original static depth relief / weak perspective, without
+      // any yaw, pitch, roll, nod, jaw, hair, or pointer-driven transform.
+      float perspective = 1.0 + P.z * 0.0009;
+      P.xy = CENTER + (P.xy - CENTER) * perspective;
       return P;
     }
     vec2 toNdc(vec2 px, vec2 fit){ return vec2((px.x/IMG.x*2.0-1.0)*fit.x, (1.0-px.y/IMG.y*2.0)*fit.y); }
@@ -158,22 +129,29 @@
     precision highp float;
     varying vec2 vUv;
     uniform sampler2D uTex, uDepth;
-    uniform float uBlink, uLvl, uReveal;
+    uniform float uReveal;
     uniform vec3 uLight;
+    uniform vec2 uGaze;
     const vec2 IMG = vec2(${IMG_W}.0, ${IMG_H}.0);
-    const vec2 EYE_L = vec2(610.0, 490.0), EYE_R = vec2(790.0, 442.0);
+    // Centres measured against the supplied 1200×1308 cutout, not the old
+    // 1327×1440 placeholder canvas. Viewer-left and viewer-right respectively.
+    const vec2 EYE_L = vec2(583.0, 442.0), EYE_R = vec2(770.0, 415.0);
 
-    // skin closes the eye; a thin lash line stays in the middle
-    vec2 lid(vec2 px, vec2 c, vec2 rad){
-      vec2 d = px - c;
-      float soft = 1.0 - smoothstep(0.35, 1.0, length(d / rad));
-      float open = smoothstep(-2.0, 2.0, abs(d.y) - 24.0*(1.0 - uBlink));
-      float lash = 1.0 - smoothstep(0.8, 2.6, abs(d.y + 1.0));
-      return vec2(uBlink*soft*open, uBlink*soft*lash);
-    }
     void main(){
       vec2 px = vUv * IMG;
       vec4 col = texture2D(uTex, vUv);
+
+      // Move only the iris/pupil texture inside a compact soft eye mask.
+      // A shared gaze vector keeps both eyes synchronized; the small pixel
+      // displacement keeps the iris comfortably inside each eyelid boundary.
+      vec2 eyeShift = uGaze * vec2(4.0, 2.8);
+      vec2 pL = px - EYE_L, pR = px - EYE_R;
+      float irisL = 1.0 - smoothstep(0.78, 1.0, length(pL / vec2(22.0, 17.0)));
+      float irisR = 1.0 - smoothstep(0.78, 1.0, length(pR / vec2(22.0, 17.0)));
+      vec3 movedL = texture2D(uTex, (px - eyeShift) / IMG).rgb;
+      vec3 movedR = texture2D(uTex, (px - eyeShift) / IMG).rgb;
+      col.rgb = mix(col.rgb, movedL, irisL);
+      col.rgb = mix(col.rgb, movedR, irisR);
 
       // gentle relief lighting from the depth map: never darker than ~0.9x
       vec2 e = vec2(6.0/IMG.x, 0.0), f = vec2(0.0, 6.0/IMG.y);
@@ -182,28 +160,13 @@
       vec3 n = normalize(vec3(-dx*14.0, dy*14.0, 1.0));
       vec3 L = normalize(uLight);
       float lit = dot(n, L) - L.z;
-      col.rgb *= clamp(1.04 + 0.7*lit, 0.92, 1.16);
+      col.rgb *= clamp(1.08 + 0.65*lit, 0.98, 1.18);
 
-      // eyelids
-      vec2 a = lid(px, EYE_L, vec2(70.0, 38.0));
-      vec2 b = lid(px, EYE_R, vec2(66.0, 36.0));
-      vec3 skinL = 0.5*(texture2D(uTex,(EYE_L+vec2(-14.0,-34.0))/IMG).rgb + texture2D(uTex,(EYE_L+vec2(14.0,-34.0))/IMG).rgb);
-      vec3 skinR = 0.5*(texture2D(uTex,(EYE_R+vec2(-14.0,-34.0))/IMG).rgb + texture2D(uTex,(EYE_R+vec2(14.0,-34.0))/IMG).rgb);
-      col.rgb = mix(col.rgb, skinL, a.x);
-      col.rgb = mix(col.rgb, skinR, b.x);
-      col.rgb *= 1.0 - 0.5*max(a.y, b.y);
-
-      // soft shadow of the mouth opening, tilted along the smile
-      vec2 m = px - vec2(745.0, 641.0);
-      float ang = -0.24, ca = cos(ang), sa = sin(ang);
-      m = vec2(ca*m.x + sa*m.y, -sa*m.x + ca*m.y);
-      float open = smoothstep(0.08, 0.5, uLvl);
-      float hh = 1.5 + 6.0*uLvl;
-      float mouth = (1.0 - smoothstep(0.55, 1.0, length(m / vec2(52.0*(0.5+0.5*uLvl), hh)))) * open;
-      col.rgb = mix(col.rgb, vec3(0.36, 0.12, 0.13), mouth * 0.6);
+      // Facial features remain from the original portrait texture; no jaw,
+      // brow, eyelid, or mouth deformation is applied in this rigid mode.
 
       // the photo stops mid-garment and at the left sleeve: dissolve those edges
-      float edge = smoothstep(64.0, 200.0, px.x) * (1.0 - smoothstep(1250.0, 1376.0, px.y));
+      float edge = smoothstep(58.0, 181.0, px.x) * (1.0 - smoothstep(1136.0, 1248.0, px.y));
       float al = col.a * edge * uReveal;
       gl_FragColor = vec4(col.rgb * al, al);
     }`;
@@ -216,7 +179,7 @@
     uniform float uScale, uDpr, uLvl, uReveal, uSweep;
     varying vec3 vC;
     varying float vA;
-    const vec2 MOUTH = vec2(745.0, 641.0);
+    const vec2 MOUTH = vec2(674.0, 582.0);
     void main(){
       float r = aP.w;
       float hw = headW(aP.xy);
@@ -241,7 +204,7 @@
 
       float band = exp(-sq((aP.x/IMG.x + aP.y/IMG.y*0.4 - uSweep)/0.07));
       vC = min(aC * (1.0 + 0.22*band), vec3(1.0));
-      float edge = smoothstep(64.0, 200.0, aP.x) * (1.0 - smoothstep(1250.0, 1376.0, aP.y));
+      float edge = smoothstep(58.0, 181.0, aP.x) * (1.0 - smoothstep(1136.0, 1248.0, aP.y));
       vA = e * edge * (0.34 + 0.20*sin(uTime*1.3 + r*60.0));
     }`;
 
@@ -295,14 +258,20 @@
     unis.forEach(n => o.u[n] = gl.getUniformLocation(p, n));
     return o;
   }
-  const DEFORM_UNIS = ['uTime','uJaw','uBrow','uYaw','uPitch','uRoll','uNod'];
   function loadImage(src){
     return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('Could not load ' + src.slice(0,60) + ' — keep the three PNG files next to this page, and serve it over http (not by double-clicking) unless you use the standalone build.')); im.src = src; });
   }
-  function pixels(img){
-    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
-    const x = c.getContext('2d', { willReadFrequently:true }); x.drawImage(img, 0, 0);
-    return x.getImageData(0, 0, c.width, c.height).data;
+  function pixels(img, width = img.naturalWidth, height = img.naturalHeight, preserveAspect = false){
+    const c = document.createElement('canvas'); c.width = width; c.height = height;
+    const x = c.getContext('2d', { willReadFrequently:true });
+    if (preserveAspect) {
+      const scale = Math.max(width / img.naturalWidth, height / img.naturalHeight);
+      const dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
+      x.drawImage(img, (width - dw) * 0.5, (height - dh) * 0.5, dw, dh);
+    } else {
+      x.drawImage(img, 0, 0, width, height);
+    }
+    return x.getImageData(0, 0, width, height).data;
   }
   function texture(img){
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -316,23 +285,22 @@
   }
   // same head mask as the shader, for density only
   function headWjs(x, y){
-    const dx = (x-700)/480, dy = (y-520)/600;
+    const dx = (x-633)/434, dy = (y-472)/545;
     const w = 1 - smooth(0.80, 1.15, Math.hypot(dx, dy));
-    return w * (1 - smooth(830, 950, y));
+    return w * (1 - smooth(753, 862, y));
   }
 
-  /* ---------------------------------------------------------------- performer: voice → face */
-  const S = {                       // the face's animated state
+  /* ---------------------------------------------------------------- performer: voice level → assistant state / particle ambience */
+  const S = {                       // assistant state and voice envelope
     state: 'idle',                  // idle | listening | speaking
     listenAmt: 0, speakAmt: 0,      // 0..1, eased between states
     rawLevel: 0,                    // latest voice level from any source, 0..1
     env: 0,                         // smoothed envelope (fast attack, slower release)
     jaw: 0, jawV: 0,                // critically-damped spring → jaw never jumps
-    brow: 0,
     manual: null,                   // when set, overrides the demo/analyser level
     lastExternal: -9, lastAudioSpeech: -9,
-    ptrX: 0, ptrY: 0, tx: 0, ty: 0,
   };
+  const eyeTracking = { targetX:0, targetY:0, currentX:0, currentY:0 };
   let analyser = null, analyserBuf = null, audioCtx = null, srcNode = null, analyserMode = 'speaking';
 
   function setState(name){
@@ -391,7 +359,8 @@
     // 2. envelope: quick to open, slower to close
     const rate = target > S.env ? 24 : 9;
     S.env += (target - S.env) * (1 - Math.exp(-rate*dt));
-    // 3. spring: smooth, slightly alive, no sudden jumps
+    // 3. Keep the legacy jaw-level output smooth for API compatibility.
+    // It is not connected to the portrait shader, so the face stays rigid.
     const k = 220, c = 2*Math.sqrt(k)*0.92;
     S.jawV += (k*(S.env - S.jaw) - c*S.jawV) * dt;
     S.jaw = clamp(S.jaw + S.jawV*dt, 0, 1.15);
@@ -399,17 +368,11 @@
     const ease = 1 - Math.exp(-3.2*dt);
     S.listenAmt += ((S.state === 'listening' ? 1 : 0) - S.listenAmt) * ease;
     S.speakAmt  += ((S.state === 'speaking'  ? 1 : 0) - S.speakAmt)  * ease;
-    // 5. brows: lift when listening, punctuate stress when speaking
-    const browT = 0.55*S.listenAmt + 0.55*S.env*S.speakAmt + 0.25*S.env*S.listenAmt;
-    S.brow += (browT - S.brow) * (1 - Math.exp(-6*dt));
-    S.ptrX += (S.tx - S.ptrX) * (1 - Math.exp(-3*dt));
-    S.ptrY += (S.ty - S.ptrY) * (1 - Math.exp(-3*dt));
   }
 
   /* ---------------------------------------------------------------- scene */
   let M, P, D, quadBuf, meshBuf, meshIdx, meshCount, partBuf, dustBuf, texPhoto, texDepth;
   let fit = [1,1], dpr = 1, pxScale = 1, t0 = performance.now(), last = performance.now();
-  let nextBlink = 2.4, blinkStart = -1, doubleBlink = false;
 
   function resize(){
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -421,15 +384,10 @@
     pxScale = canvas.height * sy / IMG_H / dpr;       // image px → CSS px
   }
 
-  function setDeform(prog, t){
-    const r = S.render;
-    gl.uniform1f(prog.u.uTime, t);
-    gl.uniform1f(prog.u.uJaw, S.jaw);
-    gl.uniform1f(prog.u.uBrow, S.brow);
-    gl.uniform1f(prog.u.uYaw, r.yaw);
-    gl.uniform1f(prog.u.uPitch, r.pitch);
-    gl.uniform1f(prog.u.uRoll, r.roll);
-    gl.uniform1f(prog.u.uNod, r.nod);
+  function updateEyeTracking(dt){
+    const smoothing = 1.0 - Math.exp(-8.0 * dt);
+    eyeTracking.currentX += (eyeTracking.targetX - eyeTracking.currentX) * smoothing;
+    eyeTracking.currentY += (eyeTracking.targetY - eyeTracking.currentY) * smoothing;
   }
 
   function frame(now){
@@ -439,26 +397,12 @@
     const t = (now - t0)/1000, sec = now/1000;
     step(dt, t, sec);
 
-    // Head pose: always alive (idle), richer when listening / speaking. Radians, degrees noted.
-    const sp = S.speakAmt, li = S.listenAmt;
-    S.render = {
-      yaw:   0.030*Math.sin(t*0.43) + 0.012*Math.sin(t*1.07+1.0) + S.ptrX*0.060 + sp*0.016*Math.sin(t*1.9) - li*0.018,       // ≈ ±2–4°
-      pitch: 0.016*Math.sin(t*0.37+0.7) + S.ptrY*0.030 + li*0.020 - S.jaw*0.012*sp,
-      roll:  0.014*Math.sin(t*0.29+2.0) + li*0.030 + sp*0.010*Math.sin(t*1.3+0.5),                                         // ≈ ±1–2°, tilt when listening
-      nod:   2.2*Math.sin(t*0.52+0.3) + sp*(S.jaw*4.0) + li*(S.env*3.0 + 2.0*Math.sin(t*0.8)),                             // px
-    };
-
-    // Blink (and an occasional double blink)
-    let blink = 0;
-    if (blinkStart < 0 && t > nextBlink) blinkStart = t;
-    if (blinkStart >= 0) {
-      const k = (t - blinkStart)/0.30;
-      if (k >= 1) { blinkStart = -1; if (doubleBlink) { doubleBlink = false; nextBlink = t + 0.12; } else { doubleBlink = Math.random() < 0.18; nextBlink = t + 2.6 + Math.random()*3.4; } }
-      else blink = Math.sin(Math.PI*k);
-    }
+    // Pointer input is isolated to the eye shader uniform. The portrait,
+    // hair, neck and shoulders receive no pointer, idle, or voice deformation.
+    updateEyeTracking(dt);
     const reveal = 1 - Math.pow(1 - clamp(t/3.2), 3);
     const sweep = ((t*0.09) % 2.1) - 0.5;
-    const light = [-0.45 + S.ptrX*0.55 + 0.12*Math.sin(t*0.3), 0.55 - S.ptrY*0.4, 0.75];
+    const light = [-0.45, 0.55, 0.75];
 
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(BG[0], BG[1], BG[2], 1); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -480,8 +424,7 @@
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texDepth);
     gl.uniform1i(M.u.uTex, 0); gl.uniform1i(M.u.uDepth, 1);
     gl.uniform2f(M.u.uFit, fit[0], fit[1]);
-    setDeform(M, t);
-    gl.uniform1f(M.u.uBlink, blink); gl.uniform1f(M.u.uLvl, S.jaw);
+    gl.uniform2f(M.u.uGaze, eyeTracking.currentX, eyeTracking.currentY);
     gl.uniform1f(M.u.uReveal, smooth(0.15, 0.75, reveal));
     gl.uniform3f(M.u.uLight, light[0], light[1], light[2]);
     gl.drawElements(gl.TRIANGLES, meshCount, gl.UNSIGNED_SHORT, 0);
@@ -497,7 +440,6 @@
     gl.uniform2f(P.u.uFit, fit[0], fit[1]);
     gl.uniform1f(P.u.uScale, pxScale); gl.uniform1f(P.u.uDpr, dpr);
     gl.uniform1f(P.u.uLvl, S.env); gl.uniform1f(P.u.uReveal, reveal); gl.uniform1f(P.u.uSweep, sweep);
-    setDeform(P, t);
     gl.drawArrays(gl.POINTS, 0, PARTICLES);
     gl.disableVertexAttribArray(P.a.aP); gl.disableVertexAttribArray(P.a.aQ); gl.disableVertexAttribArray(P.a.aC);
   }
@@ -505,16 +447,19 @@
   async function init(){
     gl = canvas.getContext('webgl', { alpha:false, antialias:true, premultipliedAlpha:true, powerPreference:'high-performance' });
     if (!gl) throw new Error('WebGL is unavailable. Enable hardware acceleration in your browser and reload.');
-    M = program(VS_MESH, FS_MESH, ['aP'], ['uFit','uTex','uDepth','uBlink','uLvl','uReveal','uLight', ...DEFORM_UNIS]);
-    P = program(VS_PART, FS_PART, ['aP','aQ','aC'], ['uFit','uScale','uDpr','uLvl','uReveal','uSweep', ...DEFORM_UNIS]);
+    M = program(VS_MESH, FS_MESH, ['aP'], ['uFit','uTex','uDepth','uReveal','uLight','uGaze']);
+    P = program(VS_PART, FS_PART, ['aP','aQ','aC'], ['uFit','uScale','uDpr','uLvl','uReveal','uSweep','uTime']);
     D = program(VS_DUST, FS_DUST, ['aR'], ['uTime','uDpr','uLvl']);
-    S.render = { yaw:0, pitch:0, roll:0, nod:0 };
 
     countEl.textContent = '20%';
     const [imM, imD, imH] = await Promise.all([loadImage(ASSETS.matte), loadImage(ASSETS.depth), loadImage(ASSETS.hair)]);
     countEl.textContent = '60%';
     if (imM.naturalWidth !== IMG_W || imM.naturalHeight !== IMG_H) throw new Error('Unexpected portrait size ' + imM.naturalWidth + '×' + imM.naturalHeight);
-    const pm = pixels(imM), pd = pixels(imD), ph = pixels(imH);
+    if (imD.naturalWidth !== IMG_W || imD.naturalHeight !== IMG_H) throw new Error('Depth map must match the portrait dimensions; received ' + imD.naturalWidth + '×' + imD.naturalHeight);
+    const pm = pixels(imM, IMG_W, IMG_H), pd = pixels(imD, IMG_W, IMG_H);
+    // Hair mask is 1327×1440. Fit it to the portrait canvas without changing
+    // its aspect ratio; the tiny horizontal crop is preferable to distortion.
+    const ph = pixels(imH, IMG_W, IMG_H, true);
     const at = (arr, x, y) => (Math.min(IMG_H-1, Math.max(0, y|0))*IMG_W + Math.min(IMG_W-1, Math.max(0, x|0)))*4;
     const relief = (x, y) => (pd[at(pd,x,y)]/255 - Z_BASE) * Z_SCALE;
 
@@ -564,8 +509,14 @@
   /* ---------------------------------------------------------------- wiring */
   window.addEventListener('resize', resize, { passive:true });
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); showError('Graphics context paused. Reload this page to restart Elisa.'); });
-  window.addEventListener('pointermove', e => { S.tx = clamp(e.clientX/innerWidth*2 - 1, -1, 1); S.ty = clamp(e.clientY/innerHeight*2 - 1, -1, 1); }, { passive:true });
-  document.addEventListener('pointerleave', () => { S.tx = 0; S.ty = 0; });
+  window.addEventListener('pointermove', e => {
+    eyeTracking.targetX = clamp(e.clientX / Math.max(1, innerWidth) * 2 - 1, -1, 1);
+    eyeTracking.targetY = clamp(1 - e.clientY / Math.max(1, innerHeight) * 2, -1, 1);
+  }, { passive:true });
+  document.addEventListener('pointerleave', () => {
+    eyeTracking.targetX = 0;
+    eyeTracking.targetY = 0;
+  }, { passive:true });
   // a parent page (or your LiveKit code) can drive her:  postMessage({type:'elisa-level', level:0..1, state:'speaking'})
   window.addEventListener('message', e => {
     const d = e.data; if (!d || d.type !== 'elisa-level') return;
