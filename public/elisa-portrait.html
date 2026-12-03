@@ -112,8 +112,7 @@ body{font-family:var(--font-sans);-webkit-font-smoothing:antialiased;-moz-osx-fo
   <h1 class="name">Elisa</h1>
   <p class="tagline">A goddess of light, made of particles</p>
   <p class="hint">Move the light</p>
-  <a class="pill" href="#" aria-label="How this page was made">How this page was made →</a>
-</main>
+  </main>
 
 <script type="module">
 import * as THREE from 'three';
@@ -243,7 +242,7 @@ void main(){
 
   // 2. Keep the neck, shoulders and body perfectly still. Idle breathing and
   // speech response are restricted to the head; jaw response is lower-face only.
-  float idleBreath = sin(uTime*1.4 + aRand*60.0) * 0.006 * head;
+  float idleBreath = 0.0;
   float voiceWave = sin(uTime*10.0 + aRand*52.0 + position.y*3.0);
   float voiceRipple = sin(uTime*5.2 - position.y*5.0 + aRand*8.0);
   float faceWeight = head * (1.0 - smoothstep(0.55, 1.35, abs(position.x)));
@@ -636,13 +635,18 @@ function frame(now) {
     let lt;
     if (pointer.active) {
       lt = pointer.hit;
-      headTarget.set(0.28 * pointer.ndc.x, 0.12 * pointer.ndc.y);
+      // Very subtle, natural cursor tracking
+headTarget.set(
+  THREE.MathUtils.clamp(pointer.ndc.x * 0.065, -0.065, 0.065),
+  THREE.MathUtils.clamp(pointer.ndc.y * 0.025, -0.025, 0.025)
+);
     } else {
       lt = lightTarget.set(1.9 * Math.sin(0.45 * t), 0.5 + 0.8 * Math.cos(0.33 * t), 2.6);
-      headTarget.set(0.18 * Math.sin(0.38 * t), 0.07 * Math.cos(0.29 * t));
+// Neutral, forward-facing resting pose
+headTarget.set(0, 0);
     }
     const lightRate = 5;
-    const headRate = pointer.active ? 3.6 : 1.25;
+    const headRate = pointer.active ? 1.8 : 0.9;
 
     const L = uniforms.uLight.value;
     if (reduced) {
