@@ -58,7 +58,7 @@
   /* ============================================================================
    *  ELISA — living portrait
    *  What this page does, and why (fixes for the five reported problems):
-   *   1  Static face      → a depth-displaced 3D mesh + ~52k floating particles that
+   *   1  Static face      → a depth-displaced 3D mesh + 180k spatially stratified particles that
    *                         drift continuously, even when silent.
    *   2  White blob       → particles use the portrait's OWN colours (no luminance tint,
    *                         no additive blending), laid over a solid, opaque photo layer.
@@ -71,7 +71,7 @@
   const ASSETS = { matte:'elisa-matte.png', depth:'elisa-depth.png', hair:'elisa-hair.png' };
   // The supplied matte/depth pair is 1200×1308; hair is resampled to this UV canvas.
   const IMG_W = 1200, IMG_H = 1308;
-  const PARTICLES = 120000, DUST = 220;
+  const PARTICLES = 180000, DUST = 220;
   const GRID_X = 166, GRID_Y = 180;
   const Z_SCALE = 95, Z_BASE = 0.30;                 // depth map → pixels of relief
   const BG = [10/255, 14/255, 11/255];
@@ -144,10 +144,11 @@
       // Move only the iris/pupil texture inside a compact soft eye mask.
       // A shared gaze vector keeps both eyes synchronized; the small pixel
       // displacement keeps the iris comfortably inside each eyelid boundary.
-      vec2 eyeShift = uGaze * vec2(4.0, 2.8);
+      vec2 eyeShift = uGaze * vec2(2.6, 1.8);
       vec2 pL = px - EYE_L, pR = px - EYE_R;
-      float irisL = 1.0 - smoothstep(0.78, 1.0, length(pL / vec2(22.0, 17.0)));
-      float irisR = 1.0 - smoothstep(0.78, 1.0, length(pR / vec2(22.0, 17.0)));
+      // Tight iris-centred masks avoid dragging eyelids, lashes or eyebrows.
+      float irisL = 1.0 - smoothstep(0.72, 1.0, length(pL / vec2(13.5, 10.5)));
+      float irisR = 1.0 - smoothstep(0.72, 1.0, length(pR / vec2(13.5, 10.5)));
       vec3 movedL = texture2D(uTex, (px - eyeShift) / IMG).rgb;
       vec3 movedR = texture2D(uTex, (px - eyeShift) / IMG).rgb;
       col.rgb = mix(col.rgb, movedL, irisL);
@@ -206,7 +207,7 @@
       // whitening or sweep tint: this prevents the particle cloud changing colour.
       vC = aC;
       float edge = smoothstep(8.0, 64.0, aP.x);
-      vA = e * edge * aQ.z * (0.30 + 0.06*sin(uTime*1.3 + r*60.0));
+      vA = e * edge * aQ.z * (0.13 + 0.025*sin(uTime*1.1 + r*37.0));
     }`;
 
   const FS_PART = `
@@ -440,7 +441,7 @@
     gl.enableVertexAttribArray(P.a.aC); gl.vertexAttribPointer(P.a.aC, 3, gl.FLOAT, false, stride, 28);
     gl.uniform2f(P.u.uFit, fit[0], fit[1]);
     gl.uniform1f(P.u.uScale, pxScale); gl.uniform1f(P.u.uDpr, dpr);
-    gl.uniform1f(P.u.uLvl, S.env); gl.uniform1f(P.u.uReveal, reveal); gl.uniform1f(P.u.uSweep, sweep);
+    gl.uniform1f(P.u.uLvl, S.env); gl.uniform1f(P.u.uReveal, reveal); gl.uniform1f(P.u.uSweep, sweep); gl.uniform1f(P.u.uTime, t);
     gl.drawArrays(gl.POINTS, 0, PARTICLES);
     gl.disableVertexAttribArray(P.a.aP); gl.disableVertexAttribArray(P.a.aQ); gl.disableVertexAttribArray(P.a.aC);
   }
@@ -479,12 +480,13 @@
     meshBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
     meshIdx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshIdx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
 
-    // Coverage-driven particle sampler.
-    // A tile grid guarantees that every opaque region (including crown and
-    // lower shoulders) receives particles. Facial-feature tiles are deliberately
-    // lighter so the eyes, nose and lips remain readable above the particle field.
+    // Coverage-driven, stratified particle sampler.
+    // The previous sampler selected pixels WITH replacement, creating clumps and
+    // leaving visible holes even when the global particle count was increased.
+    // This version selects unique source pixels within each tile, guaranteeing
+    // spatial coverage and preventing repeated samples from piling up.
     const parts = new Float32Array(PARTICLES*10);
-    const TILE = 40, COLS = Math.ceil(IMG_W/TILE), ROWS = Math.ceil(IMG_H/TILE);
+    const TILE = 24, COLS = Math.ceil(IMG_W/TILE), ROWS = Math.ceil(IMG_H/TILE);
     const buckets = Array.from({length: COLS*ROWS}, () => []);
     for (let y=0; y<IMG_H; y++) for (let x=0; x<IMG_W; x++) {
       const o = (y*IMG_W+x)*4;
@@ -492,41 +494,68 @@
       const tile = Math.floor(y/TILE)*COLS + Math.floor(x/TILE);
       buckets[tile].push(y*IMG_W+x);
     }
-    const weights = buckets.map((list, tile) => {
-      if (!list.length) return 0;
+
+    const tileInfo = buckets.map((list, tile) => {
+      if (!list.length) return { list, weight:0, quota:0 };
       const tx = (tile % COLS + 0.5)*TILE;
       const ty = (Math.floor(tile/COLS) + 0.5)*TILE;
+      // Keep the important facial features visually clean while maintaining
+      // enough particles to preserve the portrait silhouette.
       const face = Math.pow((tx-665)/185, 2) + Math.pow((ty-475)/205, 2);
       let region = 1.0;
-      if (ty < 330) region = 1.65;              // crown and upper hair
-      else if (ty > 820) region = 1.45;         // neck, garment and shoulders
-      if (face < 1.0) region = 0.20;            // protect eyes, nose and lips
-      else if (face < 1.55) region *= 0.62;     // soften the facial perimeter
-      return list.length * region;
+      if (ty < 330) region = 1.9;                  // crown / upper hair
+      else if (ty > 820) region = 1.55;            // neck / shoulders / garment
+      if (face < 1.0) region = 0.075;             // eyes, nose, lips: nearly clear
+      else if (face < 1.65) region *= 0.42;       // cheeks and facial perimeter
+      return { list, weight:list.length*region, quota:0 };
     });
-    const totalWeight = weights.reduce((a,b)=>a+b,0);
+
+    // Allocate proportional quotas, never more than the number of unique
+    // opaque pixels in a tile. Redistribute any remainder to tiles with room.
+    let remaining = PARTICLES;
+    const totalWeight = tileInfo.reduce((s,t)=>s+t.weight,0);
     if (!totalWeight) throw new Error('The portrait matte contains no usable opaque pixels.');
-    const quotas = weights.map(w => Math.floor(PARTICLES*w/totalWeight));
-    let assigned = quotas.reduce((a,b)=>a+b,0);
-    // Distribute rounding remainder to the most populated visible tiles.
-    const order = weights.map((w,i)=>i).sort((a,b)=>weights[b]-weights[a]);
-    for (let i=0; assigned<PARTICLES; i++,assigned++) quotas[order[i%order.length]]++;
+    for (const t of tileInfo) {
+      t.quota = Math.min(t.list.length, Math.floor(PARTICLES*t.weight/totalWeight));
+      remaining -= t.quota;
+    }
+    while (remaining > 0) {
+      let capacity = 0;
+      for (const t of tileInfo) if (t.quota < t.list.length) capacity += t.weight || t.list.length*0.05;
+      if (!capacity) break;
+      let added = 0;
+      for (const t of tileInfo) {
+        if (t.quota >= t.list.length) continue;
+        const w = t.weight || t.list.length*0.05;
+        const add = Math.min(t.list.length-t.quota, Math.max(1, Math.floor(remaining*w/capacity)));
+        const take = Math.min(add, remaining);
+        t.quota += take; remaining -= take; added += take;
+        if (!remaining) break;
+      }
+      if (!added) break;
+    }
+    if (remaining > 0) throw new Error('Not enough unique opaque pixels for requested particle count.');
+
     let n = 0;
-    for (let tile=0; tile<buckets.length; tile++) {
-      const list = buckets[tile], quota = quotas[tile];
-      if (!list.length || !quota) continue;
+    for (const t of tileInfo) {
+      const list = t.list, quota = t.quota;
+      if (!quota) continue;
+      // Partial Fisher-Yates shuffle: first `quota` entries are unique random
+      // pixels, unlike the old with-replacement sampler.
       for (let j=0; j<quota; j++) {
-        const index = list[(Math.random()*list.length)|0];
+        const r = j + ((Math.random()*(list.length-j))|0);
+        const tmp = list[j]; list[j] = list[r]; list[r] = tmp;
+        const index = list[j];
         const x = index % IMG_W, y = (index / IMG_W)|0, o = index*4, q = n*10;
         const alpha = pm[o+3]/255;
         const face = Math.pow((x-665)/185, 2) + Math.pow((y-475)/205, 2);
-        const featureProtection = face < 1.0 ? 0.16 : (face < 1.55 ? 0.48 : 1.0);
-        parts[q] = x + Math.random(); parts[q+1] = y + Math.random();
+        const featureProtection = face < 1.0 ? 0.045 : (face < 1.65 ? 0.20 : 0.88);
+        parts[q] = x + 0.5; parts[q+1] = y + 0.5;
         parts[q+2] = relief(x,y); parts[q+3] = Math.random();
         parts[q+4] = ph[o]/255;
-        parts[q+5] = 1.35 + Math.random()*1.65; // finer points reduce visual grit
+        parts[q+5] = 0.85 + Math.random()*0.95; // fine points, not coarse facial grit
         parts[q+6] = alpha * featureProtection;
-        // Exact source RGB; no tint, hue shift, or synthetic skin colour.
+        // Exact unmodified source RGB, sampled at the same pixel as position.
         parts[q+7] = pm[o]/255;
         parts[q+8] = pm[o+1]/255;
         parts[q+9] = pm[o+2]/255;
