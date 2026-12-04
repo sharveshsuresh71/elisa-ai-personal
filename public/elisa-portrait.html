@@ -121,7 +121,7 @@ import * as THREE from 'three';
 THREE.ColorManagement.enabled = false;
 
 /* ——— constants ——— */
-window.__ELISA_PORTRAIT_BUILD__ = '2026-12-04-v31-stratified-particles-natural-face';
+window.__ELISA_PORTRAIT_BUILD__ = '2026-12-04-v32-seamless-portrait-live-face';
 console.info('[ELISA] portrait build', window.__ELISA_PORTRAIT_BUILD__);
 const PORTRAIT_URL = '/elisa-cutout.png?v=elisa-goddess-20261203';
 const DEPTH_URL = '/elisa-depth.png?v=elisa-goddess-20261203';
@@ -251,10 +251,10 @@ void main(){
   vec3 turned = p;
 
   // Independent gaze: only iris/pupil-region particles follow the pointer.
-  p.x += aEye.y * uGaze.x * 0.042;
-  p.y += aEye.y * uGaze.y * 0.030;
+  p.x += aEye.y * uGaze.x * 0.068;
+  p.y += aEye.y * uGaze.y * 0.048;
   // Close the eye cloud around its own centre; do not move the brows or cheeks.
-  p.y += aEye.x * uBlink * aEye.z * 0.046;
+  p.y += aEye.x * uBlink * aEye.z * 0.052;
 
   // 2. Keep the neck, shoulders and body perfectly still. Idle breathing and
   // speech response are restricted to the head; jaw response is lower-face only.
@@ -268,13 +268,14 @@ void main(){
   // the lips snap open/closed on every syllable.
   float speech = clamp((uVoice - 0.006) * 4.6, 0.0, 1.0);
   speech = speech * speech * (3.0 - 2.0 * speech);
-  float mouthOpen = speech * (0.22 + 0.78 * uViseme.x);
+  float mouthOpen = speech * (0.16 + 0.58 * uViseme.x);
+  mouthOpen = mouthOpen * mouthOpen * (3.0 - 2.0 * mouthOpen);
   // Only the lip particles move. Small, eased displacement keeps the mouth
   // from tearing open into a black hole or dragging the cheeks/jaw.
-  p.y += aMouth.x * mouthOpen * 0.014;
-  p.y -= aMouth.y * mouthOpen * 0.017;
-  p.z += aMouth.z * mouthOpen * (0.003 + uViseme.z*0.004);
-  p.x += sign(position.x-0.125) * aMouth.z * uViseme.y * mouthOpen * 0.002;
+  p.y += aMouth.x * mouthOpen * 0.0065;
+  p.y -= aMouth.y * mouthOpen * 0.0075;
+  p.z += aMouth.z * mouthOpen * (0.0015 + uViseme.z*0.0018);
+  p.x += sign(position.x-0.125) * aMouth.z * uViseme.y * mouthOpen * 0.0008;
 
   // 3. entrance
   float r2 = fract(sin(aRand*91.7)*43758.5453);
@@ -546,8 +547,10 @@ async function buildDotsFromPortrait() {
     PART[i]=part;
     // Pixel-space head mask: skull, face and upper hair rotate together;
     // below the chin/neck joint (about 60% portrait height) remains static.
-    const headEnd = h * 0.585;
-    HEAD[i] = py <= headEnd ? 1.0 : 0.0;
+    const headTop = h * 0.535;
+    const headBottom = h * 0.655;
+    const headBlend = Math.max(0, Math.min(1, (headBottom - py) / (headBottom - headTop)));
+    HEAD[i] = headBlend * headBlend * (3 - 2 * headBlend);
     const lum=(0.2126*pixels[k]+0.7152*pixels[k+1]+0.0722*pixels[k+2])/255;
     // lift dark hair details while retaining eyes, brows, lips and facial contour.
     TONE[i]=Math.max(0.12,Math.min(1,0.18+lum*0.9));
@@ -592,7 +595,9 @@ async function buildDotsFromPortrait() {
       const offset=R();
       const at=Math.min(row.length-1,Math.floor((j+offset)*row.length/count));
       const x=row[at];
-      setDot(sampleIndex++,x+(R()-.5)*0.18,y+(R()-.5)*0.18,0);
+      // Blue-noise-like subpixel jitter breaks scanline banding while keeping
+      // every point inside the antialiased silhouette mask.
+      setDot(sampleIndex++,x+(R()-.5)*0.72,y+(R()-.5)*0.72,0);
     }
   }
   if(sampleIndex !== BODY) throw new Error(`Particle sampler produced ${sampleIndex}/${BODY} points`);
@@ -653,14 +658,14 @@ function resize() {
   const fitMargin = 1.25;
   const dist = Math.max((portraitHeight * 0.5) / TAN15, (portraitWidth * 0.5) / (TAN15 * aspect)) * fitMargin;
   camera.aspect = aspect;
-  camera.position.set(0, -0.15, dist);
+  camera.position.set(0, -0.08, dist);
   camera.lookAt(TARGET);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   const worldPerPx = (2 * dist * TAN15) / h;
   uniforms.uRingRadius.value = 92 * worldPerPx;
   uniforms.uRingCenter.value.copy(TARGET);
-  uniforms.uSize.value = 20 * dpr;
+  uniforms.uSize.value = 24 * dpr;
 }
 window.addEventListener('resize', resize);
 
