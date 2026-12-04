@@ -121,7 +121,7 @@ import * as THREE from 'three';
 THREE.ColorManagement.enabled = false;
 
 /* ——— constants ——— */
-window.__ELISA_PORTRAIT_BUILD__ = '2026-12-04-v32-seamless-portrait-live-face';
+window.__ELISA_PORTRAIT_BUILD__ = '2026-12-04-v33-lip-eye-response';
 console.info('[ELISA] portrait build', window.__ELISA_PORTRAIT_BUILD__);
 const PORTRAIT_URL = '/elisa-cutout.png?v=elisa-goddess-20261203';
 const DEPTH_URL = '/elisa-depth.png?v=elisa-goddess-20261203';
@@ -251,8 +251,8 @@ void main(){
   vec3 turned = p;
 
   // Independent gaze: only iris/pupil-region particles follow the pointer.
-  p.x += aEye.y * uGaze.x * 0.068;
-  p.y += aEye.y * uGaze.y * 0.048;
+  p.x += aEye.y * uGaze.x * 0.095;
+  p.y += aEye.y * uGaze.y * 0.070;
   // Close the eye cloud around its own centre; do not move the brows or cheeks.
   p.y += aEye.x * uBlink * aEye.z * 0.052;
 
@@ -266,16 +266,16 @@ void main(){
   // mouth centre ~= (0.125, 0.232). Keep cheeks and eyes rigid.
   // Continuous, eased speech envelope: avoid the old hard threshold that made
   // the lips snap open/closed on every syllable.
-  float speech = clamp((uVoice - 0.006) * 4.6, 0.0, 1.0);
-  speech = speech * speech * (3.0 - 2.0 * speech);
-  float mouthOpen = speech * (0.16 + 0.58 * uViseme.x);
-  mouthOpen = mouthOpen * mouthOpen * (3.0 - 2.0 * mouthOpen);
-  // Only the lip particles move. Small, eased displacement keeps the mouth
-  // from tearing open into a black hole or dragging the cheeks/jaw.
-  p.y += aMouth.x * mouthOpen * 0.0065;
-  p.y -= aMouth.y * mouthOpen * 0.0075;
-  p.z += aMouth.z * mouthOpen * (0.0015 + uViseme.z*0.0018);
-  p.x += sign(position.x-0.125) * aMouth.z * uViseme.y * mouthOpen * 0.0008;
+  // Use the measured remote speech envelope directly. The previous code
+  // eased the same signal twice, reducing real speech to almost zero motion.
+  float speech = smoothstep(0.0035, 0.035, uVoice);
+  float mouthOpen = speech * mix(0.58, 1.0, clamp(uViseme.x, 0.0, 1.0));
+  // Only the segmented upper/lower lip particles move; no jaw or cheek motion.
+  // The displacement is intentionally visible but bounded to avoid a black gap.
+  p.y += aMouth.x * mouthOpen * 0.030;
+  p.y -= aMouth.y * mouthOpen * 0.034;
+  p.z += aMouth.z * mouthOpen * (0.0035 + uViseme.z*0.0035);
+  p.x += sign(position.x-0.125) * aMouth.z * uViseme.y * mouthOpen * 0.0035;
 
   // 3. entrance
   float r2 = fract(sin(aRand*91.7)*43758.5453);
@@ -559,9 +559,11 @@ async function buildDotsFromPortrait() {
     const mouthEllipse=Math.max(0,Math.min(1,(1.10-Math.hypot(mx,my))*5.0));
     const insideMouth = mouthEllipse > 0.18 && lum < 0.20;
     COLOR.set(insideMouth ? [0.20,0.045,0.065] : [pixels[k]/255,pixels[k+1]/255,pixels[k+2]/255],i*3);
-    const redLip=(pixels[k] > pixels[k+1]*1.16 && pixels[k] > pixels[k+2]*1.18 && pixels[k]-pixels[k+1] > 14) ? 1 : 0;
-    const mouthMask=mouthEllipse*redLip*(HEAD[i] > 0.5 ? 1 : 0);
-    const seam=Math.max(0,Math.min(1,(py-622)/9));
+    const redLip=(pixels[k] > pixels[k+1]*1.08 && pixels[k] > pixels[k+2]*1.10 && pixels[k]-pixels[k+1] > 5) ? 1 : 0;
+    // Include softly weighted lip-edge pixels as well as saturated lipstick;
+    // this prevents the lip mask from becoming sparse holes in the point cloud.
+    const mouthMask=mouthEllipse*(redLip ? 1.0 : 0.28)*(HEAD[i] > 0.5 ? 1 : 0);
+    const seam=Math.max(0,Math.min(1,(py-622)/13));
     const seamSmooth=seam*seam*(3-2*seam);
     MOUTH[i*3]=mouthMask*(1-seamSmooth);
     MOUTH[i*3+1]=mouthMask*seamSmooth;
@@ -571,9 +573,9 @@ async function buildDotsFromPortrait() {
     const eyeR=Math.hypot((px-758)/48,(py-426)/25);
     const eyeD=Math.min(eyeL,eyeR);
     const eyeWeight=Math.max(0,Math.min(1,(1.22-eyeD)/0.38));
-    const pupilL=Math.hypot((px-566)/19,(py-443)/14);
-    const pupilR=Math.hypot((px-758)/19,(py-425)/14);
-    const pupilWeight=Math.max(0,Math.min(1,(1.0-Math.min(pupilL,pupilR))/0.55));
+    const pupilL=Math.hypot((px-566)/27,(py-443)/19);
+    const pupilR=Math.hypot((px-758)/27,(py-425)/19);
+    const pupilWeight=Math.max(0,Math.min(1,(1.12-Math.min(pupilL,pupilR))/0.48));
     EYE[i*3]=eyeWeight;
     EYE[i*3+1]=pupilWeight;
     EYE[i*3+2]=(py-(eyeL<eyeR?444:426))/25;
@@ -733,8 +735,8 @@ headTarget.set(0, 0);
     // Eyes keep making tiny, lifelike saccades even when the pointer is idle.
     // When the pointer moves, the gaze smoothly follows it independently of the head.
     gazeTarget.set(
-      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.x * 0.9, -0.9, 0.9) : 0.12 * Math.sin(t * 0.62),
-      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.y * 0.55, -0.55, 0.55) : 0.045 * Math.sin(t * 0.41 + 0.8)
+      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.x * 0.62, -0.62, 0.62) : 0.30 * Math.sin(t * 0.78) + 0.08 * Math.sin(t * 1.71),
+      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.y * 0.38, -0.38, 0.38) : 0.12 * Math.sin(t * 0.53 + 0.8)
     );
     gaze.lerp(gazeTarget, ease(pointer.active ? 8 : 3));
     uniforms.uGaze.value.copy(gaze);
