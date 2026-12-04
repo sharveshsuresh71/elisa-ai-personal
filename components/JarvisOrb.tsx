@@ -47,6 +47,7 @@ export default function JarvisOrb() {
   const sceneRef = useRef<OrbSceneApi | null>(null);
   const trackerRef = useRef<HandTracker | null>(null);
   const portraitRef = useRef<HTMLIFrameElement | null>(null);
+  const portraitLevelRef = useRef(0);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const commandModeRef = useRef(false);
 
@@ -75,6 +76,7 @@ export default function JarvisOrb() {
 
   const voice = useVoiceAgent({
     onVoiceLevel: (level) => {
+      portraitLevelRef.current = level;
       sceneRef.current?.setVoiceLevel(level);
       portraitRef.current?.contentWindow?.postMessage({ type: "elisa-level", level }, window.location.origin);
     },
@@ -309,10 +311,18 @@ export default function JarvisOrb() {
       <iframe
         ref={portraitRef}
         className={`portrait-frame${portrait ? " portrait-visible" : " portrait-hidden"}`}
-        src="/elisa-portrait.html?v=25-lipsync"
+        src="/elisa-portrait.html?v=25"
         title="Elisa live particle portrait"
         loading="eager"
         allow="autoplay"
+        onLoad={() => {
+          // Re-send the latest level after the iframe has finished loading;
+          // messages sent before its document exists are otherwise discarded.
+          portraitRef.current?.contentWindow?.postMessage(
+            { type: "elisa-level", level: portraitLevelRef.current },
+            window.location.origin,
+          );
+        }}
       />
 
       <div className={`overlay-vignette ${layoutClass}`} />

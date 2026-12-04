@@ -40,29 +40,26 @@ export function useVoiceAgent(opts: UseVoiceAgentOpts = {}) {
       const mediaStream = new MediaStream([track.mediaStreamTrack]);
       const audioCtx = audioCtxRef.current ?? new AudioContext();
       audioCtxRef.current = audioCtx;
+      if (audioCtx.state === "suspended") void audioCtx.resume();
 
       const source = audioCtx.createMediaStreamSource(mediaStream);
       const analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 512;
-      analyser.smoothingTimeConstant = 0.72;
+      // Time-domain RMS follows the actual voice waveform much more reliably
+      // than averaging FFT bins (which often produces an almost-zero value).
+      analyser.fftSize = 1024;
+      analyser.smoothingTimeConstant = 0;
       source.connect(analyser);
 
-      const waveform = new Uint8Array(analyser.fftSize);
-      let envelope = 0;
+      const samples = new Float32Array(analyser.fftSize);
 
       const tick = () => {
-        // Measure the actual remote voice waveform, not just average FFT energy.
-        // RMS gives the portrait a dependable speech envelope at normal volumes.
-        analyser.getByteTimeDomainData(waveform);
-        let sum = 0;
-        for (let i = 0; i < waveform.length; i++) {
-          const sample = (waveform[i] - 128) / 128;
-          sum += sample * sample;
-        }
-        const rms = Math.sqrt(sum / waveform.length);
-        const target = Math.max(0, Math.min(1, (rms - 0.008) * 7.5));
-        envelope += (target - envelope) * (target > envelope ? 0.42 : 0.16);
-        opts.onVoiceLevel?.(envelope);
+        analyser.getFloatTimeDomainData(samples);
+        let energy = 0;
+        for (let i = 0; i < samples.length; i++) energy += samples[i] * samples[i];
+        const rms = Math.sqrt(energy / samples.length);
+        // Ignore the room/noise floor, then scale conversational speech into 0..1.
+        const level = Math.max(0, Math.min(1, (rms - 0.007) * 12));
+        opts.onVoiceLevel?.(level);
         analyserRafRef.current = requestAnimationFrame(tick);
       };
       tick();
@@ -84,6 +81,12 @@ export function useVoiceAgent(opts: UseVoiceAgentOpts = {}) {
     setError(null);
 
     try {
+      // Unlock the analyser AudioContext directly inside the TALK button gesture.
+      // Creating it later from TrackSubscribed can be blocked by autoplay policy.
+      const audioCtx = audioCtxRef.current ?? new AudioContext();
+      audioCtxRef.current = audioCtx;
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+
       const res = await fetch("/api/token");
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed to fetch token");

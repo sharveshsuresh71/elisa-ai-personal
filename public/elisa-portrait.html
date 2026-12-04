@@ -217,10 +217,7 @@ attribute float aHead;
 attribute vec2 aShade;
 attribute float aTone;
 attribute vec3 aColor;
-attribute float aMouth;
-attribute float aMouthSide;
-attribute float aMouthInner;
-varying float vMouthInner;
+attribute vec3 aMouth; // upper-lip, lower-lip and mouth-contour weights from Elisa's portrait pixels
 varying float vTone;
 varying vec3 vColor;
 varying float vB;
@@ -251,19 +248,17 @@ void main(){
   float voiceRipple = sin(uTime*5.2 - position.y*5.0 + aRand*8.0);
   float faceWeight = head * (1.0 - smoothstep(0.55, 1.35, abs(position.x)));
   float jawWeight = head * (1.0-smoothstep(-0.48,-0.22,position.y)) * smoothstep(-0.68,-0.48,position.y) * (1.0-smoothstep(0.42,0.72,abs(position.x)));
-  p += n * (idleBreath + uVoice * faceWeight * (0.012 + 0.018*voiceWave));
-  p.x += uVoice * faceWeight * voiceRipple * 0.010;
-  p.y += uVoice * faceWeight * voiceWave * 0.008;
-  p.y -= uVoice * jawWeight * (0.012 + 0.012*(0.5+0.5*sin(uTime*9.0)));
-  p.z += uVoice * jawWeight * voiceRipple * 0.010;
-
-  // 2b. A restrained, speech-driven lip shape. The mouth mask is authored
-  // from Elisa's original portrait pixels, so only the lips move; cheeks,
-  // nose, eyes and the rest of her identity remain undisturbed.
-  float mouthOpen = smoothstep(0.035, 0.28, uVoice);
-  mouthOpen *= 0.84 + 0.16 * sin(uTime * 12.0);
-  p.y += aMouth * aMouthSide * mouthOpen * 0.046;
-  p.z += aMouth * mouthOpen * 0.010;
+  // Speech amplitude is converted into a restrained, local mouth aperture.
+  // Upper and lower lip particles separate independently; the surrounding
+  // cheeks remain stable so the face does not wobble or pulse as one object.
+  float speech = smoothstep(0.025, 0.22, uVoice);
+  float mouthOpen = speech; // the LiveKit speech envelope itself drives every opening/closing cycle
+  p.y += aMouth.x * mouthOpen * 0.020;          // upper lip: slight lift
+  p.y -= aMouth.y * mouthOpen * 0.072;          // lower lip: controlled drop
+  p.z += aMouth.z * mouthOpen * 0.024;          // lips move subtly toward camera
+  p.x += sign(position.x - 0.35) * aMouth.z * mouthOpen * 0.006;
+  // A small chin response follows the lip aperture, never the whole head.
+  p.y -= uVoice * jawWeight * 0.010;
 
   // 3. entrance
   float r2 = fract(sin(aRand*91.7)*43758.5453);
@@ -315,10 +310,9 @@ void main(){
   // 11. size
   vec4 mv = viewMatrix*vec4(pos,1.0);
   gl_Position = projectionMatrix*mv;
-  gl_PointSize = uSize*(0.58+r2*r2*0.76)*(1.0+sh*0.45)/max(-mv.z,0.001);
+  gl_PointSize = uSize*(0.45+r2*r2*1.3)*(1.0+sh*0.6)/max(-mv.z,0.001);
 
   vB = clamp(b,0.62,1.28); vA = a; vPart = aPart; vGlint = gl; vShine = sh; vTone = aTone; vColor = aColor;
-  vMouthInner = aMouthInner * smoothstep(0.045, 0.25, uVoice);
 }
 `;
 
@@ -333,7 +327,6 @@ varying float vGlint;
 varying float vShine;
 varying float vTone;
 varying vec3 vColor;
-varying float vMouthInner;
 void main(){
   float d = length(gl_PointCoord-vec2(0.5));
   if(d>0.5) discard;
@@ -347,9 +340,6 @@ void main(){
   vec3 portrait = mix(vec3(lum*0.70),source,0.96);
   portrait = pow(max(portrait,vec3(0.0)),vec3(1.04));
   vec3 col = portrait * vB;
-  // Reveal a soft, natural dark mouth interior only while Elisa is speaking.
-  // This avoids the "closed lips with a pulsing jaw" look of the old shader.
-  col = mix(col, vec3(0.075, 0.018, 0.026), clamp(vMouthInner * 0.82, 0.0, 0.82));
   col = mix(col,uCream,vShine*0.08);
   gl_FragColor = vec4(col,g);
 }
@@ -507,9 +497,9 @@ async function buildDotsFromPortrait() {
   const TOTAL=66000, VISOR=0, LEAVES=0, BODY=TOTAL;
   const P=new Float32Array(TOTAL*3), N=new Float32Array(TOTAL*3);
   const PART=new Float32Array(TOTAL), TONE=new Float32Array(TOTAL), HEAD=new Float32Array(TOTAL);
-  const MOUTH=new Float32Array(TOTAL), MOUTH_SIDE=new Float32Array(TOTAL), MOUTH_INNER=new Float32Array(TOTAL);
   const COLOR=new Float32Array(TOTAL*3);
   const RAND=new Float32Array(TOTAL);
+  const MOUTH=new Float32Array(TOTAL*3);
   const widthWorld=4.20, heightWorld=4.55;
   const zAt=(x,y)=>{
     const q=(y*w+x)*4;
@@ -534,22 +524,23 @@ async function buildDotsFromPortrait() {
     // below the chin/neck joint (about 60% portrait height) remains static.
     const headEnd = h * 0.585;
     HEAD[i] = py <= headEnd ? 1.0 : 0.0;
-
-    // Mouth location measured on the supplied 1200x1308 Elisa cutout.
-    // A soft elliptical mask keeps the movement confined to her actual lips.
-    const mouthX = (px - w * 0.60) / (w * 0.105);
-    const mouthY = (py - h * 0.497) / (h * 0.043);
-    const mouthRadius = mouthX * mouthX * 1.15 + mouthY * mouthY * 1.35;
-    MOUTH[i] = Math.exp(-mouthRadius * 1.55);
-    MOUTH_SIDE[i] = py < h * 0.497 ? 1.0 : -1.0;
-    const innerX = (px - w * 0.60) / (w * 0.052);
-    const innerY = (py - h * 0.482) / (h * 0.012);
-    MOUTH_INNER[i] = Math.exp(-(innerX * innerX * 1.25 + innerY * innerY * 1.6));
-
     const lum=(0.2126*pixels[k]+0.7152*pixels[k+1]+0.0722*pixels[k+2])/255;
     // lift dark hair details while retaining eyes, brows, lips and facial contour.
     TONE[i]=Math.max(0.12,Math.min(1,0.18+lum*0.9));
     COLOR.set([pixels[k]/255,pixels[k+1]/255,pixels[k+2]/255],i*3);
+    // Elisa's mouth is centred around x=700,y=630 in the supplied 1200x1308 cutout.
+    // Restrict deformation to the lips themselves, with soft falloff at corners.
+    const mx=(px-700)/88, my=(py-630)/42;
+    const md=Math.hypot(mx,my);
+    const mt=Math.max(0,Math.min(1,(md-0.82)/(1.18-0.82)));
+    const mouthMask=(1-mt*mt*(3-2*mt)) * (HEAD[i] > 0.5 ? 1 : 0);
+    const upT=Math.max(0,Math.min(1,(my+0.18)/0.30));
+    const loT=Math.max(0,Math.min(1,(my+0.12)/0.34));
+    const upper=mouthMask*(1-upT*upT*(3-2*upT));
+    const lower=mouthMask*(loT*loT*(3-2*loT));
+    MOUTH[i*3]=upper;
+    MOUTH[i*3+1]=lower;
+    MOUTH[i*3+2]=mouthMask;
     RAND[i]=R();
   };
   // Reserve nearly half the cloud for the face region so eyes, nose and lips
@@ -557,7 +548,7 @@ async function buildDotsFromPortrait() {
   const faceCandidates = candidates.filter(([x,y]) => x>w*0.22 && x<w*0.78 && y>h*0.17 && y<h*0.61);
   for(let i=candidates.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]];}
   for(let i=faceCandidates.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[faceCandidates[i],faceCandidates[j]]=[faceCandidates[j],faceCandidates[i]];}
-  const faceDots=Math.floor(BODY*0.68);
+  const faceDots=Math.floor(BODY*0.58);
   for(let i=0;i<faceDots;i++){
     const [x,y]=faceCandidates[i % faceCandidates.length];
     setDot(i,x+(R()-.5)*0.35,y+(R()-.5)*0.35,0);
@@ -584,9 +575,7 @@ async function buildDotsFromPortrait() {
   g.setAttribute('aShade',new THREE.BufferAttribute(SHADE,2));
   g.setAttribute('aTone',new THREE.BufferAttribute(TONE,1));
   g.setAttribute('aColor',new THREE.BufferAttribute(COLOR,3));
-  g.setAttribute('aMouth',new THREE.BufferAttribute(MOUTH,1));
-  g.setAttribute('aMouthSide',new THREE.BufferAttribute(MOUTH_SIDE,1));
-  g.setAttribute('aMouthInner',new THREE.BufferAttribute(MOUTH_INNER,1));
+  g.setAttribute('aMouth',new THREE.BufferAttribute(MOUTH,3));
   return {geometry:g,glintMin,glintMax};
 }
 
@@ -624,7 +613,7 @@ function resize() {
   const worldPerPx = (2 * dist * TAN15) / h;
   uniforms.uRingRadius.value = 92 * worldPerPx;
   uniforms.uRingCenter.value.copy(TARGET);
-  uniforms.uSize.value = 21 * dpr;
+  uniforms.uSize.value = 26 * dpr;
 }
 window.addEventListener('resize', resize);
 
@@ -714,7 +703,7 @@ headTarget.set(0, 0);
     }
 
     voiceLevel += (voiceTarget - voiceLevel) * ease(voiceTarget > voiceLevel ? 14 : 5);
-    uniforms.uVoice.value = reduced ? 0 : voiceLevel;
+    uniforms.uVoice.value = voiceLevel; // live speech articulation remains enabled under reduced-motion settings
     lightMat.uniforms.uOn.value += ((0.12 + voiceLevel * 0.65) - lightMat.uniforms.uOn.value) * ease(8);
     uniforms.uTime.value = reduced ? 0 : t;
     uniforms.uAssemble.value = assemble;
