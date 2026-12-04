@@ -43,15 +43,26 @@ export function useVoiceAgent(opts: UseVoiceAgentOpts = {}) {
 
       const source = audioCtx.createMediaStreamSource(mediaStream);
       const analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 256;
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.72;
       source.connect(analyser);
 
-      const data = new Uint8Array(analyser.frequencyBinCount);
+      const waveform = new Uint8Array(analyser.fftSize);
+      let envelope = 0;
 
       const tick = () => {
-        analyser.getByteFrequencyData(data);
-        const avg = data.reduce((sum, v) => sum + v, 0) / data.length;
-        opts.onVoiceLevel?.(avg / 255);
+        // Measure the actual remote voice waveform, not just average FFT energy.
+        // RMS gives the portrait a dependable speech envelope at normal volumes.
+        analyser.getByteTimeDomainData(waveform);
+        let sum = 0;
+        for (let i = 0; i < waveform.length; i++) {
+          const sample = (waveform[i] - 128) / 128;
+          sum += sample * sample;
+        }
+        const rms = Math.sqrt(sum / waveform.length);
+        const target = Math.max(0, Math.min(1, (rms - 0.008) * 7.5));
+        envelope += (target - envelope) * (target > envelope ? 0.42 : 0.16);
+        opts.onVoiceLevel?.(envelope);
         analyserRafRef.current = requestAnimationFrame(tick);
       };
       tick();
