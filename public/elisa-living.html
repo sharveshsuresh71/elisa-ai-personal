@@ -71,7 +71,7 @@
   const ASSETS = { matte:'elisa-matte.png', depth:'elisa-depth.png', hair:'elisa-hair.png' };
   // The supplied matte/depth pair is 1200×1308; hair is resampled to this UV canvas.
   const IMG_W = 1200, IMG_H = 1308;
-  const PARTICLES = 978838, DUST = 320; // every usable matte pixel; shoulder-up portrait
+  const PARTICLES = 978838, DUST = 320;
   const GRID_X = 166, GRID_Y = 180;
   const Z_SCALE = 95, Z_BASE = 0.30;                 // depth map → pixels of relief
   const BG = [10/255, 14/255, 11/255];
@@ -202,12 +202,12 @@
 
       vec3 P = deform(aP.xy, aP.z, aQ.x, off);
       gl_Position = vec4(toNdc(P.xy, uFit), 0.0, 1.0);
-      gl_PointSize = max(1.35*uDpr, aQ.y * uScale * uDpr * 1.55 * (1.0 + 0.0025*P.z));
+      gl_PointSize = max(1.35*uDpr, aQ.y * uScale * uDpr * (1.0 + 0.0012*P.z));
 
       // Keep particle RGB identical to the source portrait texture. No dark-hair
       // whitening or sweep tint: this prevents the particle cloud changing colour.
       vC = aC;
-      vA = e * aQ.z * (0.90 + 0.08*sin(uTime*1.1 + r*37.0));
+      vA = e * aQ.z * (0.92 + 0.08*sin(uTime*1.1 + r*37.0));
     }`;
 
   const FS_PART = `
@@ -217,7 +217,7 @@
     void main(){
       float d = length(gl_PointCoord - 0.5);
       if (d > 0.5) discard;
-      float a = (1.0 - smoothstep(0.15, 0.5, d)) * vA;
+      float a = (1.0 - smoothstep(0.28, 0.5, d)) * vA;
       gl_FragColor = vec4(vC * a, a);                 // premultiplied, normal blending
     }`;
 
@@ -508,8 +508,8 @@
       parts[q+2] = relief(x,y); parts[q+3] = Math.random();
       parts[q+4] = ph[o]/255;
       // Fine, consistent points across the entire head, hair, neck and shoulders.
-      parts[q+5] = 0.82 + Math.random()*0.30;
-      parts[q+6] = alpha * 0.92;
+      parts[q+5] = 2.05 + Math.random()*0.55;
+      parts[q+6] = alpha * 1.00;
       parts[q+7] = pm[o]/255;
       parts[q+8] = pm[o+1]/255;
       parts[q+9] = pm[o+2]/255;
