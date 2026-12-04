@@ -366,3 +366,21 @@ body {
 .mini-player-note { margin-top:9px; color:rgba(205,220,198,.58); font:9px/1.4 Arial,sans-serif; }
 @media (max-width:760px) { .elisa-mini-player { left:10px; bottom:10px; width:min(280px, calc(100vw - 20px)); padding:10px; } .mini-player-track { font-size:12px; } .mini-player-actions button { font-size:8px; } }
 @media (max-width:520px) { .elisa-mini-player { width: min(250px, calc(100vw - 20px)); bottom: 54px; } }
+
+/* Elisa's private, browser-local conversation memory archive */
+.elisa-memory-panel {
+  position: fixed; z-index: 30; right: 22px; bottom: 285px; width: min(390px, calc(100vw - 28px));
+  max-height: min(52vh, 520px); display: flex; flex-direction: column; overflow: hidden;
+  color: #e8e6d9; background: rgba(10, 15, 13, .94); border: 1px solid rgba(201, 212, 184, .22);
+  border-radius: 12px; box-shadow: 0 18px 60px rgba(0,0,0,.42); backdrop-filter: blur(18px);
+}
+.elisa-memory-heading { display:flex; align-items:center; justify-content:space-between; padding:13px 15px 8px; font: 11px/1.2 ui-monospace,monospace; letter-spacing:.12em; color:#c9d4b8; }
+.elisa-memory-heading button { border:0; background:transparent; color:#e8e6d9; font-size:22px; cursor:pointer; }
+.elisa-memory-note { margin:0; padding:0 15px 10px; color:rgba(232,230,217,.55); font:10px/1.5 ui-monospace,monospace; }
+.elisa-memory-list { overflow:auto; padding:0 12px 12px; }
+.elisa-memory-entry { padding:10px 3px; border-top:1px solid rgba(201,212,184,.12); }
+.elisa-memory-entry span { color:#8db6a9; font:9px ui-monospace,monospace; letter-spacing:.1em; }
+.elisa-memory-entry p { margin:5px 0; color:rgba(245,243,232,.88); font:12px/1.45 system-ui,sans-serif; overflow-wrap:anywhere; }
+.elisa-memory-entry time { color:rgba(232,230,217,.38); font:9px ui-monospace,monospace; }
+.elisa-memory-empty { padding:18px 6px; color:rgba(232,230,217,.6); font:11px/1.5 ui-monospace,monospace; }
+@media (max-width:700px) { .elisa-memory-panel { right:10px; bottom:250px; } }

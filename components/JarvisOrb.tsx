@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createOrbScene, type OrbSceneApi } from "@/lib/orbScene";
 import { HandTracker, type TrackerStatus } from "@/lib/handTracker";
 import { useVoiceAgent } from "@/lib/useVoiceAgent";
+import { getElisaMemories, saveElisaMemory, type ElisaMemoryEntry } from "@/lib/elisaMemory";
 
 type CameraState = "off" | "starting" | "on" | "error";
 type SpeechResultLike = { [index: number]: { transcript: string }; length: number };
@@ -56,6 +57,8 @@ export default function JarvisOrb() {
   const [error, setError] = useState<string | null>(null);
   const [portrait, setPortrait] = useState(true);
   const [orbNow, setOrbNow] = useState<Date | null>(null);
+  const [memoryOpen, setMemoryOpen] = useState(false);
+  const [memories, setMemories] = useState<ElisaMemoryEntry[]>([]);
   const [commandMessage, setCommandMessage] = useState("SAY: ELISA, ROLL FAST · OPEN YOUTUBE AND PLAY…");
   const [musicPlayer, setMusicPlayer] = useState<{ query: string; status: string; src?: string } | null>(null);
   const musicIframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -68,6 +71,10 @@ export default function JarvisOrb() {
   }, []);
 
   useEffect(() => {
+    void getElisaMemories(40).then(setMemories).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
     const tick = () => setOrbNow(new Date());
     tick();
     const timer = window.setInterval(tick, 1000);
@@ -75,10 +82,12 @@ export default function JarvisOrb() {
   }, []);
 
   const voice = useVoiceAgent({
-    onVoiceLevel: (level) => {
+    onTranscript: (text, speaker) => { void saveElisaMemory(text, speaker).then(() => getElisaMemories(40)).then(setMemories).catch((err) => console.warn("[ELISA] local memory archive unavailable", err)); },
+    onVoiceLevel: (level, articulation) => {
       portraitLevelRef.current = level;
       sceneRef.current?.setVoiceLevel(level);
       portraitRef.current?.contentWindow?.postMessage({ type: "elisa-level", level }, window.location.origin);
+      if (articulation) portraitRef.current?.contentWindow?.postMessage({ type: "elisa-articulation", value: articulation }, window.location.origin);
     },
   });
 
@@ -311,7 +320,7 @@ export default function JarvisOrb() {
       <iframe
         ref={portraitRef}
         className={`portrait-frame${portrait ? " portrait-visible" : " portrait-hidden"}`}
-        src="/elisa-portrait.html?v=27-dense-portrait"
+        src="/elisa-portrait.html?v=28-living-face"
         title="Elisa live particle portrait"
         loading="eager"
         allow="autoplay"
@@ -373,6 +382,22 @@ export default function JarvisOrb() {
         </section>
       )}
 
+      {memoryOpen && (
+        <section className="elisa-memory-panel" aria-label="Elisa local memory archive">
+          <div className="elisa-memory-heading">ELISA · MEMORY ARCHIVE <button type="button" onClick={() => setMemoryOpen(false)} aria-label="Close memory archive">×</button></div>
+          <p className="elisa-memory-note">Saved privately in this browser on this device. Recent voice transcripts are shown below.</p>
+          <div className="elisa-memory-list">
+            {memories.length ? memories.slice(0, 16).map((entry) => (
+              <article className="elisa-memory-entry" key={entry.id}>
+                <span>{entry.speaker === "you" ? "YOU" : "ELISA"}</span>
+                <p>{entry.text}</p>
+                <time>{new Date(entry.createdAt).toLocaleString()}</time>
+              </article>
+            )) : <p className="elisa-memory-empty">No saved conversations yet. Connect to Elisa and start talking.</p>}
+          </div>
+        </section>
+      )}
+
       <div className="hud hud-controls">
         <div className={`camera-panel${cameraOn ? " visible" : ""}`}>
           <video ref={videoRef} muted playsInline className="camera-video" />
@@ -380,6 +405,9 @@ export default function JarvisOrb() {
           <div className="camera-status">{status.hands > 0 ? `${status.hands} HAND${status.hands > 1 ? "S" : ""} · ${MODE_LABEL[status.mode]}` : "SHOW HANDS"}</div>
         </div>
         {error && <div className="hud-error">{error}</div>}
+        <div className="hud-row">
+          <button type="button" className="hud-btn" aria-pressed={memoryOpen} onClick={() => { void getElisaMemories(40).then(setMemories).catch(() => undefined); setMemoryOpen((open) => !open); }}>MEMORY · {memories.length}</button>
+        </div>
         <div className="hud-row">
           <button type="button" className="hud-btn" aria-pressed={voice.state === "connected"} onClick={() => {
             if (voice.state === "connected") {

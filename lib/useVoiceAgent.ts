@@ -14,8 +14,9 @@ import {
 export type VoiceState = "idle" | "connecting" | "connected" | "error";
 
 interface UseVoiceAgentOpts {
+  onTranscript?: (text: string, speaker: "you" | "elisa") => void;
   /** Called every animation frame with a 0..1 level while ELISA is speaking (0 when silent). */
-  onVoiceLevel?: (level: number) => void;
+  onVoiceLevel?: (level: number, articulation?: { open: number; wide: number; round: number }) => void;
 }
 
 export function useVoiceAgent(opts: UseVoiceAgentOpts = {}) {
@@ -24,6 +25,8 @@ export function useVoiceAgent(opts: UseVoiceAgentOpts = {}) {
   const analyserRafRef = useRef<number | null>(null);
   const onVoiceLevelRef = useRef(opts.onVoiceLevel);
   onVoiceLevelRef.current = opts.onVoiceLevel;
+  const onTranscriptRef = useRef(opts.onTranscript);
+  onTranscriptRef.current = opts.onTranscript;
 
   const [state, setState] = useState<VoiceState>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -53,10 +56,12 @@ export function useVoiceAgent(opts: UseVoiceAgentOpts = {}) {
       source.connect(analyser);
 
       const samples = new Float32Array(analyser.fftSize);
+      const spectrum = new Uint8Array(analyser.frequencyBinCount);
       let envelope = 0;
 
       const tick = () => {
         analyser.getFloatTimeDomainData(samples);
+        analyser.getByteFrequencyData(spectrum);
         let energy = 0;
         for (let i = 0; i < samples.length; i++) energy += samples[i] * samples[i];
         const rms = Math.sqrt(energy / samples.length);
@@ -66,7 +71,18 @@ export function useVoiceAgent(opts: UseVoiceAgentOpts = {}) {
         // without jittering between individual waveform peaks.
         const target = Math.max(0, Math.min(1, (rms - 0.003) * 22));
         envelope += (target - envelope) * (target > envelope ? 0.38 : 0.16);
-        onVoiceLevelRef.current?.(envelope);
+        // Spectral bands add a lightweight vowel-shape estimate to the RMS mouth envelope.
+        const bandMean = (from: number, to: number) => {
+          let sum = 0; const end = Math.min(to, spectrum.length);
+          for (let i = from; i < end; i++) sum += spectrum[i];
+          return end > from ? sum / (end - from) / 255 : 0;
+        };
+        const low = bandMean(2, 10), mid = bandMean(10, 48), high = bandMean(48, 150);
+        const total = low + mid + high + 0.0001;
+        const open = Math.max(0, Math.min(1, (low * 0.7 + mid * 0.8) / total));
+        const wide = Math.max(0, Math.min(1, (mid - low * 0.35) * 2.2));
+        const round = Math.max(0, Math.min(1, (low - mid * 0.25) * 2.0));
+        onVoiceLevelRef.current?.(envelope, { open, wide, round });
         analyserRafRef.current = requestAnimationFrame(tick);
       };
       tick();
@@ -103,6 +119,16 @@ export function useVoiceAgent(opts: UseVoiceAgentOpts = {}) {
         dynacast: true,
       });
       roomRef.current = room;
+
+      // Keep a private, browser-local transcript archive for continuity between visits.
+      room.on(RoomEvent.TranscriptionReceived, (...args: any[]) => {
+        const segments = args[0] as Array<{ text?: string; final?: boolean }>;
+        const participant = args[1] as RemoteParticipant | undefined;
+        const text = Array.isArray(segments)
+          ? segments.filter((segment) => segment?.text && segment.final !== false).map((segment) => segment.text).join(" ").trim()
+          : "";
+        if (text) onTranscriptRef.current?.(text, participant && !participant.isLocal ? "elisa" : "you");
+      });
 
       // Must be called from the button gesture so Chrome/Safari allow remote
       // LiveKit audio to play immediately when ELISA publishes her first reply.

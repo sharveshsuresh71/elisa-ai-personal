@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Elisa — Goddess of Light · Living Point Cloud · Build 27</title>
+<title>Elisa — Goddess of Light · Living Point Cloud · Build 28</title>
 <meta name="description" content="Elisa, a living white point-cloud portrait built from 180,000 dots. Move the light.">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <style>
@@ -36,7 +36,7 @@ body{font-family:var(--font-sans);-webkit-font-smoothing:antialiased;-moz-osx-fo
 .page::after{
   content:"";position:absolute;inset:0;pointer-events:none;z-index:6;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.7 0 0 0 -0.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  filter:invert(1);opacity:.05;
+  filter:invert(1);opacity:.022;
 }
 
 .stage{position:absolute;inset:0}
@@ -121,7 +121,7 @@ import * as THREE from 'three';
 THREE.ColorManagement.enabled = false;
 
 /* ——— constants ——— */
-window.__ELISA_PORTRAIT_BUILD__ = '2026-12-04-v27-dense-portrait';
+window.__ELISA_PORTRAIT_BUILD__ = '2026-12-04-v28-living-face-memory';
 console.info('[ELISA] portrait build', window.__ELISA_PORTRAIT_BUILD__);
 const PORTRAIT_URL = '/elisa-cutout.png?v=elisa-goddess-20261203';
 const DEPTH_URL = '/elisa-depth.png?v=elisa-goddess-20261203';
@@ -193,6 +193,9 @@ const uniforms = {
   uGlint: { value: -9 },
   uShine: { value: 99 },
   uHead: { value: new THREE.Vector2(0, 0) },
+  uGaze: { value: new THREE.Vector2(0, 0) },
+  uBlink: { value: 0 },
+  uViseme: { value: new THREE.Vector3(0.5, 0.25, 0.25) },
   uLight: { value: new THREE.Vector3(-1.4, 1.2, 1.6) },
   uRingCenter: { value: TARGET.clone() },
   uRingRadius: { value: 1 },
@@ -209,6 +212,9 @@ uniform float uSize;
 uniform float uGlint;
 uniform float uShine;
 uniform vec2 uHead;
+uniform vec2 uGaze;
+uniform float uBlink;
+uniform vec3 uViseme;
 uniform vec3 uLight;
 uniform vec3 uRingCenter;
 uniform float uRingRadius;
@@ -220,6 +226,7 @@ attribute vec2 aShade;
 attribute float aTone;
 attribute vec3 aColor;
 attribute vec3 aMouth; // upper-lip, lower-lip and mouth-contour weights from Elisa's portrait pixels
+attribute vec3 aEye; // eye aperture, iris/pupil tracking, and signed eyelid height
 varying float vTone;
 varying vec3 vColor;
 varying float vB;
@@ -243,6 +250,12 @@ void main(){
   vec3 n = normalize(mix(aNormal, rotatedNormal, head));
   vec3 turned = p;
 
+  // Independent gaze: only iris/pupil-region particles follow the pointer.
+  p.x += aEye.y * uGaze.x * 0.026;
+  p.y += aEye.y * uGaze.y * 0.018;
+  // Soft blink: compress the eye cloud vertically around the eye line.
+  p.y += aEye.x * uBlink * aEye.z * 0.012;
+
   // 2. Keep the neck, shoulders and body perfectly still. Idle breathing and
   // speech response are restricted to the head; jaw response is lower-face only.
   float idleBreath = 0.0;
@@ -259,10 +272,11 @@ void main(){
   // envelope. Upper and lower lip point sets move in opposite directions,
   // producing a visible aperture instead of a whole-face pulse.
   float speech = smoothstep(0.012, 0.13, uVoice);
-  float mouthOpen = speech * (0.72 + 0.28 * smoothstep(0.13, 0.62, uVoice));
+  float mouthOpen = speech * (0.62 + 0.28 * smoothstep(0.13, 0.62, uVoice) + uViseme.x*0.20);
   p.y += aMouth.x * mouthOpen * 0.030;           // upper lip lifts
   p.y -= aMouth.y * mouthOpen * 0.043;           // lower lip drops
-  p.z += aMouth.z * mouthOpen * 0.012;           // tiny forward lip projection
+  p.z += aMouth.z * mouthOpen * (0.008 + uViseme.z*0.010); // audio-derived rounded-vowel projection
+  p.x += sign(position.x-0.125) * aMouth.z * uViseme.y * mouthOpen * 0.004; // wide-vowel corner spread
   p.y -= jawWeight * mouthOpen * 0.006;          // restrained chin response
 
   // 3. entrance
@@ -315,7 +329,7 @@ void main(){
   // 11. size
   vec4 mv = viewMatrix*vec4(pos,1.0);
   gl_Position = projectionMatrix*mv;
-  gl_PointSize = uSize*(0.45+r2*r2*1.3)*(1.0+sh*0.6)/max(-mv.z,0.001);
+  gl_PointSize = uSize*(0.42+r2*r2*1.08)*(1.0+sh*0.45)/max(-mv.z,0.001);
 
   vB = clamp(b,0.62,1.28); vA = a; vPart = aPart; vGlint = gl; vShine = sh; vTone = aTone; vColor = aColor;
 }
@@ -335,7 +349,7 @@ varying vec3 vColor;
 void main(){
   float d = length(gl_PointCoord-vec2(0.5));
   if(d>0.5) discard;
-  float g = (1.0-smoothstep(0.18,0.50,d))*vA*0.96;
+  float g = (1.0-smoothstep(0.22,0.50,d))*vA*0.92;
   // Preserve Elisa's photographic tonal structure: dark hair and eyes stay dark,
   // skin stays warm, and highlights do not bloom into a white mesh.
   vec3 source = clamp(vColor,0.0,1.0);
@@ -505,6 +519,7 @@ async function buildDotsFromPortrait() {
   const COLOR=new Float32Array(TOTAL*3);
   const RAND=new Float32Array(TOTAL);
   const MOUTH=new Float32Array(TOTAL*3);
+  const EYE=new Float32Array(TOTAL*3);
   const widthWorld=4.20, heightWorld=4.55;
   const zAt=(x,y)=>{
     const q=(y*w+x)*4;
@@ -547,6 +562,17 @@ async function buildDotsFromPortrait() {
     MOUTH[i*3]=upper;
     MOUTH[i*3+1]=lower;
     MOUTH[i*3+2]=mouthMask;
+    // Eye centres measured from the supplied 1200x1308 portrait.
+    const eyeL=Math.hypot((px-565)/48,(py-444)/25);
+    const eyeR=Math.hypot((px-758)/48,(py-426)/25);
+    const eyeD=Math.min(eyeL,eyeR);
+    const eyeWeight=Math.max(0,Math.min(1,(1.22-eyeD)/0.38));
+    const pupilL=Math.hypot((px-566)/19,(py-443)/14);
+    const pupilR=Math.hypot((px-758)/19,(py-425)/14);
+    const pupilWeight=Math.max(0,Math.min(1,(1.0-Math.min(pupilL,pupilR))/0.55));
+    EYE[i*3]=eyeWeight;
+    EYE[i*3+1]=pupilWeight;
+    EYE[i*3+2]=(py-(eyeL<eyeR?444:426))/25;
     RAND[i]=R();
   };
   // Reserve nearly half the cloud for the face region so eyes, nose and lips
@@ -585,6 +611,7 @@ async function buildDotsFromPortrait() {
   g.setAttribute('aTone',new THREE.BufferAttribute(TONE,1));
   g.setAttribute('aColor',new THREE.BufferAttribute(COLOR,3));
   g.setAttribute('aMouth',new THREE.BufferAttribute(MOUTH,3));
+  g.setAttribute('aEye',new THREE.BufferAttribute(EYE,3));
   return {geometry:g,glintMin,glintMax};
 }
 
@@ -599,6 +626,9 @@ let voiceTarget = 0;
 let glintMin = -1, glintMax = 1;
 const head = new THREE.Vector2();
 const headTarget = new THREE.Vector2();
+const gaze = new THREE.Vector2();
+const gazeTarget = new THREE.Vector2();
+let blinkValue = 0;
 const lightTarget = new THREE.Vector3();
 const pointer = {
   active: false,
@@ -622,7 +652,7 @@ function resize() {
   const worldPerPx = (2 * dist * TAN15) / h;
   uniforms.uRingRadius.value = 92 * worldPerPx;
   uniforms.uRingCenter.value.copy(TARGET);
-  uniforms.uSize.value = 18 * dpr;
+  uniforms.uSize.value = 15 * dpr;
 }
 window.addEventListener('resize', resize);
 
@@ -642,6 +672,14 @@ function onPointer(e) {
 window.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'elisa-level') {
     voiceTarget = Math.max(0, Math.min(1, Number(event.data.level) || 0));
+  }
+  if (event.data && event.data.type === 'elisa-articulation') {
+    const a = event.data.value || {};
+    uniforms.uViseme.value.set(
+      THREE.MathUtils.clamp(Number(a.open) || 0.5, 0, 1),
+      THREE.MathUtils.clamp(Number(a.wide) || 0, 0, 1),
+      THREE.MathUtils.clamp(Number(a.round) || 0, 0, 1)
+    );
   }
 });
 window.addEventListener('pointermove', onPointer, { passive: true });
@@ -677,9 +715,30 @@ headTarget.set(
 headTarget.set(0, 0);
     }
     const lightRate = 5;
-    const headRate = pointer.active ? 1.8 : 0.9;
+    const headRate = pointer.active ? 2.4 : 1.05;
+    // Gaze has a smaller range and faster response than the head, so eyes lead naturally.
+    gazeTarget.set(
+      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.x * 0.9, -0.9, 0.9) : 0,
+      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.y * 0.55, -0.55, 0.55) : 0
+    );
+    gaze.lerp(gazeTarget, ease(pointer.active ? 8 : 3));
+    uniforms.uGaze.value.copy(gaze);
+    // Relaxed periodic blink with a rare quick second blink; no constant pulsing.
+    const blinkPhase = t % 5.1;
+    const pulse = (center, width) => Math.max(0, 1 - Math.abs(blinkPhase-center)/width);
+    const blinkTarget = Math.max(pulse(2.05,0.105), pulse(2.22,0.075), pulse(4.72,0.10));
+    blinkValue += (blinkTarget-blinkValue) * ease(blinkTarget > blinkValue ? 34 : 18);
+    uniforms.uBlink.value = blinkValue;
 
     const L = uniforms.uLight.value;
+    // Subtle camera parallax and breathing zoom, damped to avoid a shaky portrait.
+    const cameraX = pointer.active ? pointer.ndc.x * 0.10 : Math.sin(t*0.22)*0.018;
+    const cameraY = pointer.active ? -pointer.ndc.y * 0.055 : Math.cos(t*0.18)*0.012;
+    const baseDist = Math.max(2.78 / TAN15, 2.05 / (TAN15 * camera.aspect));
+    camera.position.x += (cameraX-camera.position.x)*ease(2.2);
+    camera.position.y += (-0.15+cameraY-camera.position.y)*ease(2.2);
+    camera.position.z += (baseDist + Math.sin(t*0.28)*0.018-camera.position.z)*ease(1.6);
+    camera.lookAt(TARGET.x+cameraX*0.16,TARGET.y+cameraY*0.16,TARGET.z);
     if (reduced) {
       L.copy(lt);
       lightOn = 1;
