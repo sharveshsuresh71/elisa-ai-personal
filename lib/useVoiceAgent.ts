@@ -52,7 +52,7 @@ export function useVoiceAgent(opts: UseVoiceAgentOpts = {}) {
       // Time-domain RMS follows the actual voice waveform much more reliably
       // than averaging FFT bins (which often produces an almost-zero value).
       analyser.fftSize = 1024;
-      analyser.smoothingTimeConstant = 0;
+      analyser.smoothingTimeConstant = 0.72;
       source.connect(analyser);
 
       const samples = new Float32Array(analyser.fftSize);
@@ -69,8 +69,9 @@ export function useVoiceAgent(opts: UseVoiceAgentOpts = {}) {
         // A low noise gate plus gain makes quiet consonants visible to the
         // portrait. Attack is quicker than release so the mouth follows speech
         // without jittering between individual waveform peaks.
-        const target = Math.max(0, Math.min(1, (rms - 0.003) * 22));
-        envelope += (target - envelope) * (target > envelope ? 0.38 : 0.16);
+        const target = Math.max(0, Math.min(1, (rms - 0.0025) * 20));
+        const delta = target - envelope;
+        envelope += delta * (delta > 0 ? 0.19 : 0.075);
         // Spectral bands add a lightweight vowel-shape estimate to the RMS mouth envelope.
         const bandMean = (from: number, to: number) => {
           let sum = 0; const end = Math.min(to, spectrum.length);
