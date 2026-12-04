@@ -71,7 +71,7 @@
   const ASSETS = { matte:'elisa-matte.png', depth:'elisa-depth.png', hair:'elisa-hair.png' };
   // The supplied matte/depth pair is 1200×1308; hair is resampled to this UV canvas.
   const IMG_W = 1200, IMG_H = 1308;
-  const PARTICLES = 180000, DUST = 220;
+  const PARTICLES = 132000, DUST = 220;
   const GRID_X = 166, GRID_Y = 180;
   const Z_SCALE = 95, Z_BASE = 0.30;                 // depth map → pixels of relief
   const BG = [10/255, 14/255, 11/255];
@@ -161,7 +161,8 @@
       vec3 n = normalize(vec3(-dx*14.0, dy*14.0, 1.0));
       vec3 L = normalize(uLight);
       float lit = dot(n, L) - L.z;
-      col.rgb *= clamp(1.08 + 0.65*lit, 0.98, 1.18);
+      // Slightly lift the portrait while preserving the original warm skin colour.
+      col.rgb *= clamp(1.12 + 0.72*lit, 1.02, 1.22);
 
       // Facial features remain from the original portrait texture; no jaw,
       // brow, eyelid, or mouth deformation is applied in this rigid mode.
@@ -201,13 +202,13 @@
 
       vec3 P = deform(aP.xy, aP.z, aQ.x, off);
       gl_Position = vec4(toNdc(P.xy, uFit), 0.0, 1.0);
-      gl_PointSize = max(1.6*uDpr, aQ.y * uScale * uDpr * (1.0 + 0.0035*P.z));
+      gl_PointSize = max(0.72*uDpr, aQ.y * uScale * uDpr * (1.0 + 0.0025*P.z));
 
       // Keep particle RGB identical to the source portrait texture. No dark-hair
       // whitening or sweep tint: this prevents the particle cloud changing colour.
       vC = aC;
       float edge = smoothstep(8.0, 64.0, aP.x);
-      vA = e * edge * aQ.z * (0.13 + 0.025*sin(uTime*1.1 + r*37.0));
+      vA = e * edge * aQ.z * (0.085 + 0.012*sin(uTime*1.1 + r*37.0));
     }`;
 
   const FS_PART = `
@@ -382,7 +383,9 @@
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     let sy = 1.0, sx = sy * (IMG_W/IMG_H) * (innerHeight/innerWidth);
     if (sx > 1.0) { sy /= sx; sx = 1.0; }
-    fit = [sx, sy];
+    // Leave a little breathing room around the complete crown and shoulders.
+    const portraitScale = 0.90;
+    fit = [sx * portraitScale, sy * portraitScale];
     pxScale = canvas.height * sy / IMG_H / dpr;       // image px → CSS px
   }
 
@@ -503,10 +506,10 @@
       // enough particles to preserve the portrait silhouette.
       const face = Math.pow((tx-665)/185, 2) + Math.pow((ty-475)/205, 2);
       let region = 1.0;
-      if (ty < 330) region = 1.9;                  // crown / upper hair
-      else if (ty > 820) region = 1.55;            // neck / shoulders / garment
-      if (face < 1.0) region = 0.075;             // eyes, nose, lips: nearly clear
-      else if (face < 1.65) region *= 0.42;       // cheeks and facial perimeter
+      if (ty < 330) region = 1.35;                 // preserve the full crown / upper hair
+      else if (ty > 820) region = 0.48;           // deliberately reduce neck / shoulder density
+      if (face < 1.0) region = 0.025;            // keep eyes, nose and lips almost unobstructed
+      else if (face < 1.65) region *= 0.16;      // lighter particle veil over cheeks
       return { list, weight:list.length*region, quota:0 };
     });
 
@@ -549,11 +552,11 @@
         const x = index % IMG_W, y = (index / IMG_W)|0, o = index*4, q = n*10;
         const alpha = pm[o+3]/255;
         const face = Math.pow((x-665)/185, 2) + Math.pow((y-475)/205, 2);
-        const featureProtection = face < 1.0 ? 0.045 : (face < 1.65 ? 0.20 : 0.88);
+        const featureProtection = face < 1.0 ? 0.012 : (face < 1.65 ? 0.055 : 0.72);
         parts[q] = x + 0.5; parts[q+1] = y + 0.5;
         parts[q+2] = relief(x,y); parts[q+3] = Math.random();
         parts[q+4] = ph[o]/255;
-        parts[q+5] = 0.85 + Math.random()*0.95; // fine points, not coarse facial grit
+        parts[q+5] = 0.42 + Math.random()*0.48; // sub-pixel to fine points; avoid chunky facial grit
         parts[q+6] = alpha * featureProtection;
         // Exact unmodified source RGB, sampled at the same pixel as position.
         parts[q+7] = pm[o]/255;
