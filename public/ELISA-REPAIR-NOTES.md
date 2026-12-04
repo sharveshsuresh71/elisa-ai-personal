@@ -8,7 +8,7 @@
 
 - `VS_MESH` + `FS_MESH`: draw the portrait mesh and its portrait/depth textures.
 - `DEFORM`: shared vertex-shader helper used by the mesh and particle vertex shader.
-- `VS_PART` + `FS_PART`: draw the 220,000 portrait-coloured particles.
+- `VS_PART` + `FS_PART`: draw the 52,000 portrait-coloured particles.
 - `VS_DUST` + `FS_DUST`: draw the additional 220 dust particles.
 - `step()` and `frame()`: update voice level/assistant state and render each frame.
 - `pointermove` / `pointerleave`: previously updated shared pointer values that fed the head pose and lighting.
@@ -20,7 +20,7 @@ The old `frame()` generated animated yaw, pitch, roll, and nod values. The old `
 1. Corrected the portrait canvas to the supplied matte/depth dimensions: **1200 × 1308**.
 2. Kept the depth map at its native matching size and normalized the **1327 × 1440** hair mask to the portrait UV canvas using aspect-preserving cover fitting (a tiny centered horizontal crop rather than stretching).
 3. Repaired the `at()` pixel indexing so the matte, depth, and normalized hair arrays all use the same 1200 × 1308 stride.
-4. Preserved the 220,000 portrait particles and 220 dust particles.
+4. Preserved the 52,000 portrait particles and 220 dust particles.
 5. Kept the static depth relief and weak-perspective calculation, but removed all yaw/pitch/roll/nod, jaw, brow, hair-strand, and pointer-driven portrait deformation.
 6. Added a separate `eyeTracking` state with normalized pointer targets and delta-time exponential smoothing. The pointer updates only the `uGaze` fragment-shader uniform. Pointer leave returns the target gaze to the centre.
 7. Added subtle iris/pupil-region texture displacement at measured positions from the supplied cutout: viewer-left approximately (583, 442), viewer-right approximately (770, 415), in the 1200 × 1308 texture coordinate system. Maximum shader displacement is deliberately small.
@@ -69,7 +69,7 @@ No `npm install` step is required for this supplied static page. Do not create o
 
 Based on the Windows browser screenshot, the particle cloud had visible gaps over the crown and below the neck, plus a colour mismatch against the solid portrait. The follow-up repair in `elisa-living.html`:
 
-- Replaced the single global rejection sampler (which down-weighted much of the portrait) with five alpha-silhouette sampling bands from crown through lower shoulders. The total remains exactly 220,000 portrait particles, with the band quotas proportional to valid matte pixels so every vertical region receives coverage.
+- Replaced the single global rejection sampler (which down-weighted much of the portrait) with five alpha-silhouette sampling bands from crown through lower shoulders. The total remains exactly 52,000 portrait particles, with the band quotas proportional to valid matte pixels so every vertical region receives coverage.
 - Includes semi-transparent hair and garment edge pixels down to alpha 64, retaining each sampled pixel's alpha as a per-particle attribute.
 - Changed the particle attribute layout to carry source alpha separately and updated the WebGL stride/attribute offsets accordingly.
 - Removed the dark-hair whitening and moving sweep tint. Particle RGB now comes directly from the corresponding matte pixel, avoiding a separate warm/white colour treatment.
@@ -80,7 +80,7 @@ The JavaScript syntax check passes after these changes. Real-browser WebGL rende
 
 ## Particle coverage refinement (2026-12-03)
 
-- Raised the particle budget from 220,000 to 120,000. This is a quality target, not an unlimited value; actual smoothness depends on the user's GPU.
+- Raised the particle budget from 52,000 to 120,000. This is a quality target, not an unlimited value; actual smoothness depends on the user's GPU.
 - Replaced vertical-band random sampling with 40px spatial tiles. Each occupied tile receives a quota based on its alpha coverage and a regional weight, preventing sparse crown/shoulder zones from being starved.
 - Increased sampling weight for the crown and lower neck/shoulder region.
 - Reduced sampling and opacity over the central face so the eyes, nose and lips remain readable.
@@ -88,12 +88,3 @@ The JavaScript syntax check passes after these changes. Real-browser WebGL rende
 - Particle RGB continues to come directly from the original matte pixels without synthetic tinting.
 
 Validation boundary: JavaScript syntax and ZIP integrity can be checked offline. Actual WebGL rendering, eye tracking, and visual particle balance require a browser/GPU run on the target Windows machine. The supplied portrait is a single flattened image; true phoneme-accurate lip articulation requires a mouth rig or segmented upper/lower lip and mouth-interior assets, which are not present in the archive.
-
-
-## Particle-density / clarity pass
-
-- Raised the live portrait particle buffer to **220,000** points (not capped at 66,000).
-- Increased face-region sampling so the eyes, nose, lips, cheeks and jaw retain enough spatial detail.
-- Kept neck and shoulder sampling intentionally lighter to preserve a clean head-and-shoulders silhouette.
-- Increased particle visibility modestly and kept point sizes fine to avoid a noisy, chunky or over-bright face.
-- Increased ambient dust from 220 to 320 points.
