@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Elisa — Goddess of Light · Living Point Cloud · Build 28</title>
-<meta name="description" content="Elisa, a living white point-cloud portrait built from 180,000 dots. Move the light.">
+<meta name="description" content="Elisa, a living white point-cloud portrait built from 360,000 dots. Move the light.">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <style>
 @font-face{font-family:"Geist";src:url("https://fonts.gstatic.com/s/geist/v5/gyByhwUxId8gMEwcGFU.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
@@ -105,7 +105,7 @@ body{font-family:var(--font-sans);-webkit-font-smoothing:antialiased;-moz-osx-fo
   <div class="loader" role="progressbar" aria-label="Loading the dots" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
     <svg class="ring" viewBox="-110 -110 220 220" aria-hidden="true"></svg>
     <span class="counter">000</span>
-    <span class="label">180,000 dots</span>
+    <span class="label">360,000 dots</span>
   </div>
 
   <a class="logo" href="./">Elisa.</a>
@@ -121,11 +121,11 @@ import * as THREE from 'three';
 THREE.ColorManagement.enabled = false;
 
 /* ——— constants ——— */
-window.__ELISA_PORTRAIT_BUILD__ = '2026-12-04-v28-living-face-memory';
+window.__ELISA_PORTRAIT_BUILD__ = '2026-12-04-v29-dense-full-particle';
 console.info('[ELISA] portrait build', window.__ELISA_PORTRAIT_BUILD__);
 const PORTRAIT_URL = '/elisa-cutout.png?v=elisa-goddess-20261203';
 const DEPTH_URL = '/elisa-depth.png?v=elisa-goddess-20261203';
-const DOT_COUNT = 180000;
+const DOT_COUNT = 360000;
 const VISOR_COUNT = 0; // no artificial visor: keep Elisa's eyes and face unobstructed
 const VOX = 0.022;
 const W = 0.215;
@@ -189,7 +189,7 @@ const uniforms = {
   uTime: { value: 0 },
   uVoice: { value: 0 },
   uAssemble: { value: 0 },
-  uSize: { value: 7.0 * dpr },
+  uSize: { value: 20.0 * dpr },
   uGlint: { value: -9 },
   uShine: { value: 99 },
   uHead: { value: new THREE.Vector2(0, 0) },
@@ -300,7 +300,7 @@ void main(){
   // 5. brightness
   float b = 0.68+key*0.12+lit*0.55+rim*0.08;
   b += uVoice * (0.05 + 0.07*(0.5 + 0.5*sin(uTime*12.0+aRand*24.0))); 
-  b *= mix(0.55,1.0,smoothstep(-0.3,0.25,facing));
+  b *= mix(0.68,1.0,smoothstep(-0.3,0.25,facing));
 
   // 6. depth
   float ridge = aShade.x;
@@ -331,7 +331,7 @@ void main(){
   gl_Position = projectionMatrix*mv;
   gl_PointSize = uSize*(0.42+r2*r2*1.08)*(1.0+sh*0.45)/max(-mv.z,0.001);
 
-  vB = clamp(b,0.62,1.28); vA = a; vPart = aPart; vGlint = gl; vShine = sh; vTone = aTone; vColor = aColor;
+  vB = clamp(b,0.72,1.32); vA = a; vPart = aPart; vGlint = gl; vShine = sh; vTone = aTone; vColor = aColor;
 }
 `;
 
@@ -508,19 +508,19 @@ async function buildDotsFromPortrait() {
   const depth = dx.getImageData(0,0,w,h).data;
   const candidates = [];
   // The cutout alpha is the silhouette mask. Oversample to guarantee an even, stable cloud.
-  for (let y=0; y<h; y+=2) for (let x=0; x<w; x+=2) {
+  for (let y=0; y<h; y++) for (let x=0; x<w; x++) {
     const k=(y*w+x)*4;
-    if (pixels[k+3] > 22) candidates.push([x,y]);
+    if (pixels[k+3] > 96) candidates.push([x,y]);
   }
-  if (candidates.length < 66000) throw new Error('Elisa portrait mask has too few visible pixels');
-  const TOTAL=180000, VISOR=0, LEAVES=0, BODY=TOTAL;
+  if (candidates.length < 120000) throw new Error('Elisa portrait mask has too few visible pixels');
+  const TOTAL=DOT_COUNT, VISOR=0, LEAVES=0, BODY=TOTAL;
   const P=new Float32Array(TOTAL*3), N=new Float32Array(TOTAL*3);
   const PART=new Float32Array(TOTAL), TONE=new Float32Array(TOTAL), HEAD=new Float32Array(TOTAL);
   const COLOR=new Float32Array(TOTAL*3);
   const RAND=new Float32Array(TOTAL);
   const MOUTH=new Float32Array(TOTAL*3);
   const EYE=new Float32Array(TOTAL*3);
-  const widthWorld=4.20, heightWorld=4.55;
+  const widthWorld=3.88, heightWorld=4.24;
   const zAt=(x,y)=>{
     const q=(y*w+x)*4;
     return (depth[q]/255)*1.18;
@@ -583,7 +583,7 @@ async function buildDotsFromPortrait() {
   for(let i=candidates.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]];}
   for(let i=faceCandidates.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[faceCandidates[i],faceCandidates[j]]=[faceCandidates[j],faceCandidates[i]];}
   for(let i=outerCandidates.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[outerCandidates[i],outerCandidates[j]]=[outerCandidates[j],outerCandidates[i]];}
-  const faceDots=Math.floor(BODY*0.48);
+  const faceDots=Math.floor(BODY*0.54);
   for(let i=0;i<faceDots;i++){
     const [x,y]=faceCandidates[i % faceCandidates.length];
     setDot(i,x+(R()-.5)*0.35,y+(R()-.5)*0.35,0);
@@ -593,7 +593,7 @@ async function buildDotsFromPortrait() {
     setDot(i,x+(R()-.5)*0.35,y+(R()-.5)*0.35,0);
   }
   let idx=BODY;
-  // The requested exact 66k point count is maintained, including visor and leaf accents.
+  // All 360,000 slots are used for the portrait cloud; decorative visor/leaf particles are disabled.
   const WORLD=new Float32Array(TOTAL*3), SHADE=new Float32Array(TOTAL*2);
   let glintMin=Infinity,glintMax=-Infinity;
   for(let i=0;i<TOTAL;i++){
@@ -652,7 +652,7 @@ function resize() {
   const worldPerPx = (2 * dist * TAN15) / h;
   uniforms.uRingRadius.value = 92 * worldPerPx;
   uniforms.uRingCenter.value.copy(TARGET);
-  uniforms.uSize.value = 15 * dpr;
+  uniforms.uSize.value = 20 * dpr;
 }
 window.addEventListener('resize', resize);
 
@@ -795,7 +795,7 @@ async function start() {
   setProgress(0);
   try {
     // Elisa's own transparent cutout and matching depth map are the only portrait sources.
-    // The dot field is built in-browser, so it cannot fall back to a random remote character.
+    // The dot field is built in-browser at high density, so it cannot fall back to a random remote character.
     setProgress(0.02);
     await new Promise((r) => requestAnimationFrame(r));
     const built = await buildDotsFromPortrait();
@@ -804,7 +804,7 @@ async function start() {
     glintMax = built.glintMax;
 
     // No static image plane: Elisa is rendered entirely as live WebGL particles.
-    // The portrait texture is sampled only on the CPU to build the 180,000 point cloud.
+    // The portrait texture is sampled only on the CPU to build the 360,000 point cloud.
 
     const points = new THREE.Points(built.geometry, bustMat);
     points.frustumCulled = false;
