@@ -22,6 +22,8 @@ export function useVoiceAgent(opts: UseVoiceAgentOpts = {}) {
   const roomRef = useRef<Room | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const analyserRafRef = useRef<number | null>(null);
+  const onVoiceLevelRef = useRef(opts.onVoiceLevel);
+  onVoiceLevelRef.current = opts.onVoiceLevel;
 
   const [state, setState] = useState<VoiceState>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -32,8 +34,8 @@ export function useVoiceAgent(opts: UseVoiceAgentOpts = {}) {
       cancelAnimationFrame(analyserRafRef.current);
       analyserRafRef.current = null;
     }
-    opts.onVoiceLevel?.(0);
-  }, [opts]);
+    onVoiceLevelRef.current?.(0);
+  }, []);
 
   const attachLevelMeter = useCallback(
     (track: RemoteAudioTrack) => {
@@ -51,20 +53,25 @@ export function useVoiceAgent(opts: UseVoiceAgentOpts = {}) {
       source.connect(analyser);
 
       const samples = new Float32Array(analyser.fftSize);
+      let envelope = 0;
 
       const tick = () => {
         analyser.getFloatTimeDomainData(samples);
         let energy = 0;
         for (let i = 0; i < samples.length; i++) energy += samples[i] * samples[i];
         const rms = Math.sqrt(energy / samples.length);
-        // Ignore the room/noise floor, then scale conversational speech into 0..1.
-        const level = Math.max(0, Math.min(1, (rms - 0.007) * 12));
-        opts.onVoiceLevel?.(level);
+
+        // A low noise gate plus gain makes quiet consonants visible to the
+        // portrait. Attack is quicker than release so the mouth follows speech
+        // without jittering between individual waveform peaks.
+        const target = Math.max(0, Math.min(1, (rms - 0.003) * 22));
+        envelope += (target - envelope) * (target > envelope ? 0.38 : 0.16);
+        onVoiceLevelRef.current?.(envelope);
         analyserRafRef.current = requestAnimationFrame(tick);
       };
       tick();
     },
-    [opts],
+    [],
   );
 
   const disconnect = useCallback(() => {

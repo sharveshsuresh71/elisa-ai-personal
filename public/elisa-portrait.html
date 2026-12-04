@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Elisa — Goddess of Light · Living Point Cloud</title>
+<title>Elisa — Goddess of Light · Living Point Cloud · Build 26</title>
 <meta name="description" content="Elisa, a living white point-cloud portrait built from 66,000 dots. Move the light.">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <style>
@@ -121,6 +121,8 @@ import * as THREE from 'three';
 THREE.ColorManagement.enabled = false;
 
 /* ——— constants ——— */
+window.__ELISA_PORTRAIT_BUILD__ = '2026-12-04-v26-sharvesh-lipsync';
+console.info('[ELISA] portrait build', window.__ELISA_PORTRAIT_BUILD__);
 const PORTRAIT_URL = '/elisa-cutout.png?v=elisa-goddess-20261203';
 const DEPTH_URL = '/elisa-depth.png?v=elisa-goddess-20261203';
 const DOT_COUNT = 66000;
@@ -247,18 +249,21 @@ void main(){
   float voiceWave = sin(uTime*10.0 + aRand*52.0 + position.y*3.0);
   float voiceRipple = sin(uTime*5.2 - position.y*5.0 + aRand*8.0);
   float faceWeight = head * (1.0 - smoothstep(0.55, 1.35, abs(position.x)));
-  float jawWeight = head * (1.0-smoothstep(-0.48,-0.22,position.y)) * smoothstep(-0.68,-0.48,position.y) * (1.0-smoothstep(0.42,0.72,abs(position.x)));
-  // Speech amplitude is converted into a restrained, local mouth aperture.
-  // Upper and lower lip particles separate independently; the surrounding
-  // cheeks remain stable so the face does not wobble or pulse as one object.
-  float speech = smoothstep(0.025, 0.22, uVoice);
-  float mouthOpen = speech; // the LiveKit speech envelope itself drives every opening/closing cycle
-  p.y += aMouth.x * mouthOpen * 0.020;          // upper lip: slight lift
-  p.y -= aMouth.y * mouthOpen * 0.072;          // lower lip: controlled drop
-  p.z += aMouth.z * mouthOpen * 0.024;          // lips move subtly toward camera
-  p.x += sign(position.x - 0.35) * aMouth.z * mouthOpen * 0.006;
-  // A small chin response follows the lip aperture, never the whole head.
-  p.y -= uVoice * jawWeight * 0.010;
+  // These coordinates are in the portrait's actual world space:
+  // mouth centre ~= (0.125, 0.232). Keep cheeks and eyes rigid.
+  float jawWeight = head
+    * (1.0 - smoothstep(0.13, 0.29, abs(position.x - 0.125)))
+    * (1.0 - smoothstep(0.035, 0.15, abs(position.y - 0.125)));
+
+  // RMS from Elisa's incoming LiveKit voice is shaped into a soft speech
+  // envelope. Upper and lower lip point sets move in opposite directions,
+  // producing a visible aperture instead of a whole-face pulse.
+  float speech = smoothstep(0.012, 0.13, uVoice);
+  float mouthOpen = speech * (0.72 + 0.28 * smoothstep(0.13, 0.62, uVoice));
+  p.y += aMouth.x * mouthOpen * 0.030;           // upper lip lifts
+  p.y -= aMouth.y * mouthOpen * 0.043;           // lower lip drops
+  p.z += aMouth.z * mouthOpen * 0.012;           // tiny forward lip projection
+  p.y -= jawWeight * mouthOpen * 0.006;          // restrained chin response
 
   // 3. entrance
   float r2 = fract(sin(aRand*91.7)*43758.5453);
@@ -528,16 +533,17 @@ async function buildDotsFromPortrait() {
     // lift dark hair details while retaining eyes, brows, lips and facial contour.
     TONE[i]=Math.max(0.12,Math.min(1,0.18+lum*0.9));
     COLOR.set([pixels[k]/255,pixels[k+1]/255,pixels[k+2]/255],i*3);
-    // Elisa's mouth is centred around x=700,y=630 in the supplied 1200x1308 cutout.
-    // Restrict deformation to the lips themselves, with soft falloff at corners.
-    const mx=(px-700)/88, my=(py-630)/42;
+    // Elisa's supplied cutout is 1200x1308. Her visible lip line is centred
+    // near x=700,y=620. Split the sampled lip cloud at the natural mouth seam.
+    const mx=(px-700)/82, my=(py-620)/38;
     const md=Math.hypot(mx,my);
-    const mt=Math.max(0,Math.min(1,(md-0.82)/(1.18-0.82)));
-    const mouthMask=(1-mt*mt*(3-2*mt)) * (HEAD[i] > 0.5 ? 1 : 0);
-    const upT=Math.max(0,Math.min(1,(my+0.18)/0.30));
-    const loT=Math.max(0,Math.min(1,(my+0.12)/0.34));
-    const upper=mouthMask*(1-upT*upT*(3-2*upT));
-    const lower=mouthMask*(loT*loT*(3-2*loT));
+    const edge=Math.max(0,Math.min(1,(md-0.72)/(1.16-0.72)));
+    const smoothEdge=edge*edge*(3-2*edge);
+    const mouthMask=(1-smoothEdge) * (HEAD[i] > 0.5 ? 1 : 0);
+    const seam=Math.max(0,Math.min(1,(my+0.055)/0.11));
+    const seamSmooth=seam*seam*(3-2*seam);
+    const upper=mouthMask*(1-seamSmooth);
+    const lower=mouthMask*seamSmooth;
     MOUTH[i*3]=upper;
     MOUTH[i*3+1]=lower;
     MOUTH[i*3+2]=mouthMask;
