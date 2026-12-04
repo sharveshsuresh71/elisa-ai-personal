@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Elisa — Goddess of Light · Living Point Cloud</title>
-<meta name="description" content="Elisa, a living white point-cloud portrait built from 66,000 dots. Move the light.">
+<title>Elisa — Goddess of Light · Living Point Cloud · Build 27</title>
+<meta name="description" content="Elisa, a living white point-cloud portrait built from 180,000 dots. Move the light.">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <style>
 @font-face{font-family:"Geist";src:url("https://fonts.gstatic.com/s/geist/v5/gyByhwUxId8gMEwcGFU.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
@@ -105,7 +105,7 @@ body{font-family:var(--font-sans);-webkit-font-smoothing:antialiased;-moz-osx-fo
   <div class="loader" role="progressbar" aria-label="Loading the dots" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
     <svg class="ring" viewBox="-110 -110 220 220" aria-hidden="true"></svg>
     <span class="counter">000</span>
-    <span class="label">66,000 dots</span>
+    <span class="label">180,000 dots</span>
   </div>
 
   <a class="logo" href="./">Elisa.</a>
@@ -121,9 +121,11 @@ import * as THREE from 'three';
 THREE.ColorManagement.enabled = false;
 
 /* ——— constants ——— */
+window.__ELISA_PORTRAIT_BUILD__ = '2026-12-04-v27-dense-portrait';
+console.info('[ELISA] portrait build', window.__ELISA_PORTRAIT_BUILD__);
 const PORTRAIT_URL = '/elisa-cutout.png?v=elisa-goddess-20261203';
 const DEPTH_URL = '/elisa-depth.png?v=elisa-goddess-20261203';
-const DOT_COUNT = 66000;
+const DOT_COUNT = 180000;
 const VISOR_COUNT = 0; // no artificial visor: keep Elisa's eyes and face unobstructed
 const VOX = 0.022;
 const W = 0.215;
@@ -187,7 +189,7 @@ const uniforms = {
   uTime: { value: 0 },
   uVoice: { value: 0 },
   uAssemble: { value: 0 },
-  uSize: { value: 9.5 * dpr },
+  uSize: { value: 7.0 * dpr },
   uGlint: { value: -9 },
   uShine: { value: 99 },
   uHead: { value: new THREE.Vector2(0, 0) },
@@ -217,6 +219,7 @@ attribute float aHead;
 attribute vec2 aShade;
 attribute float aTone;
 attribute vec3 aColor;
+attribute vec3 aMouth; // upper-lip, lower-lip and mouth-contour weights from Elisa's portrait pixels
 varying float vTone;
 varying vec3 vColor;
 varying float vB;
@@ -246,12 +249,21 @@ void main(){
   float voiceWave = sin(uTime*10.0 + aRand*52.0 + position.y*3.0);
   float voiceRipple = sin(uTime*5.2 - position.y*5.0 + aRand*8.0);
   float faceWeight = head * (1.0 - smoothstep(0.55, 1.35, abs(position.x)));
-  float jawWeight = head * (1.0-smoothstep(-0.48,-0.22,position.y)) * smoothstep(-0.68,-0.48,position.y) * (1.0-smoothstep(0.42,0.72,abs(position.x)));
-  p += n * (idleBreath + uVoice * faceWeight * (0.012 + 0.018*voiceWave));
-  p.x += uVoice * faceWeight * voiceRipple * 0.010;
-  p.y += uVoice * faceWeight * voiceWave * 0.008;
-  p.y -= uVoice * jawWeight * (0.012 + 0.012*(0.5+0.5*sin(uTime*9.0)));
-  p.z += uVoice * jawWeight * voiceRipple * 0.010;
+  // These coordinates are in the portrait's actual world space:
+  // mouth centre ~= (0.125, 0.232). Keep cheeks and eyes rigid.
+  float jawWeight = head
+    * (1.0 - smoothstep(0.13, 0.29, abs(position.x - 0.125)))
+    * (1.0 - smoothstep(0.035, 0.15, abs(position.y - 0.125)));
+
+  // RMS from Elisa's incoming LiveKit voice is shaped into a soft speech
+  // envelope. Upper and lower lip point sets move in opposite directions,
+  // producing a visible aperture instead of a whole-face pulse.
+  float speech = smoothstep(0.012, 0.13, uVoice);
+  float mouthOpen = speech * (0.72 + 0.28 * smoothstep(0.13, 0.62, uVoice));
+  p.y += aMouth.x * mouthOpen * 0.030;           // upper lip lifts
+  p.y -= aMouth.y * mouthOpen * 0.043;           // lower lip drops
+  p.z += aMouth.z * mouthOpen * 0.012;           // tiny forward lip projection
+  p.y -= jawWeight * mouthOpen * 0.006;          // restrained chin response
 
   // 3. entrance
   float r2 = fract(sin(aRand*91.7)*43758.5453);
@@ -323,7 +335,7 @@ varying vec3 vColor;
 void main(){
   float d = length(gl_PointCoord-vec2(0.5));
   if(d>0.5) discard;
-  float g = smoothstep(0.50,0.20,d)*vA*0.90;
+  float g = (1.0-smoothstep(0.18,0.50,d))*vA*0.96;
   // Preserve Elisa's photographic tonal structure: dark hair and eyes stay dark,
   // skin stays warm, and highlights do not bloom into a white mesh.
   vec3 source = clamp(vColor,0.0,1.0);
@@ -487,11 +499,12 @@ async function buildDotsFromPortrait() {
     if (pixels[k+3] > 22) candidates.push([x,y]);
   }
   if (candidates.length < 66000) throw new Error('Elisa portrait mask has too few visible pixels');
-  const TOTAL=66000, VISOR=0, LEAVES=0, BODY=TOTAL;
+  const TOTAL=180000, VISOR=0, LEAVES=0, BODY=TOTAL;
   const P=new Float32Array(TOTAL*3), N=new Float32Array(TOTAL*3);
   const PART=new Float32Array(TOTAL), TONE=new Float32Array(TOTAL), HEAD=new Float32Array(TOTAL);
   const COLOR=new Float32Array(TOTAL*3);
   const RAND=new Float32Array(TOTAL);
+  const MOUTH=new Float32Array(TOTAL*3);
   const widthWorld=4.20, heightWorld=4.55;
   const zAt=(x,y)=>{
     const q=(y*w+x)*4;
@@ -520,20 +533,37 @@ async function buildDotsFromPortrait() {
     // lift dark hair details while retaining eyes, brows, lips and facial contour.
     TONE[i]=Math.max(0.12,Math.min(1,0.18+lum*0.9));
     COLOR.set([pixels[k]/255,pixels[k+1]/255,pixels[k+2]/255],i*3);
+    // Elisa's supplied cutout is 1200x1308. Her visible lip line is centred
+    // near x=700,y=620. Split the sampled lip cloud at the natural mouth seam.
+    const mx=(px-700)/82, my=(py-620)/38;
+    const md=Math.hypot(mx,my);
+    const edge=Math.max(0,Math.min(1,(md-0.72)/(1.16-0.72)));
+    const smoothEdge=edge*edge*(3-2*edge);
+    const mouthMask=(1-smoothEdge) * (HEAD[i] > 0.5 ? 1 : 0);
+    const seam=Math.max(0,Math.min(1,(my+0.055)/0.11));
+    const seamSmooth=seam*seam*(3-2*seam);
+    const upper=mouthMask*(1-seamSmooth);
+    const lower=mouthMask*seamSmooth;
+    MOUTH[i*3]=upper;
+    MOUTH[i*3+1]=lower;
+    MOUTH[i*3+2]=mouthMask;
     RAND[i]=R();
   };
   // Reserve nearly half the cloud for the face region so eyes, nose and lips
   // resolve as a portrait rather than dissolving into a uniform silhouette mesh.
-  const faceCandidates = candidates.filter(([x,y]) => x>w*0.22 && x<w*0.78 && y>h*0.17 && y<h*0.61);
+  const inFace = ([x,y]) => x>w*0.22 && x<w*0.78 && y>h*0.17 && y<h*0.61;
+  const faceCandidates = candidates.filter(inFace);
+  const outerCandidates = candidates.filter(([x,y]) => !inFace([x,y]));
   for(let i=candidates.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]];}
   for(let i=faceCandidates.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[faceCandidates[i],faceCandidates[j]]=[faceCandidates[j],faceCandidates[i]];}
-  const faceDots=Math.floor(BODY*0.58);
+  for(let i=outerCandidates.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[outerCandidates[i],outerCandidates[j]]=[outerCandidates[j],outerCandidates[i]];}
+  const faceDots=Math.floor(BODY*0.48);
   for(let i=0;i<faceDots;i++){
     const [x,y]=faceCandidates[i % faceCandidates.length];
     setDot(i,x+(R()-.5)*0.35,y+(R()-.5)*0.35,0);
   }
   for(let i=faceDots;i<BODY;i++){
-    const [x,y]=candidates[(i-faceDots) % candidates.length];
+    const [x,y]=outerCandidates[(i-faceDots) % outerCandidates.length];
     setDot(i,x+(R()-.5)*0.35,y+(R()-.5)*0.35,0);
   }
   let idx=BODY;
@@ -554,6 +584,7 @@ async function buildDotsFromPortrait() {
   g.setAttribute('aShade',new THREE.BufferAttribute(SHADE,2));
   g.setAttribute('aTone',new THREE.BufferAttribute(TONE,1));
   g.setAttribute('aColor',new THREE.BufferAttribute(COLOR,3));
+  g.setAttribute('aMouth',new THREE.BufferAttribute(MOUTH,3));
   return {geometry:g,glintMin,glintMax};
 }
 
@@ -582,7 +613,7 @@ function resize() {
   const h = window.innerHeight;
   const aspect = w / h;
   renderer.setSize(w, h, false);
-  const dist = Math.max(2.35 / TAN15, 1.7 / (TAN15 * aspect));
+  const dist = Math.max(2.78 / TAN15, 2.05 / (TAN15 * aspect));
   camera.aspect = aspect;
   camera.position.set(0, -0.15, dist);
   camera.lookAt(TARGET);
@@ -591,7 +622,7 @@ function resize() {
   const worldPerPx = (2 * dist * TAN15) / h;
   uniforms.uRingRadius.value = 92 * worldPerPx;
   uniforms.uRingCenter.value.copy(TARGET);
-  uniforms.uSize.value = 26 * dpr;
+  uniforms.uSize.value = 18 * dpr;
 }
 window.addEventListener('resize', resize);
 
@@ -681,7 +712,7 @@ headTarget.set(0, 0);
     }
 
     voiceLevel += (voiceTarget - voiceLevel) * ease(voiceTarget > voiceLevel ? 14 : 5);
-    uniforms.uVoice.value = reduced ? 0 : voiceLevel;
+    uniforms.uVoice.value = voiceLevel; // live speech articulation remains enabled under reduced-motion settings
     lightMat.uniforms.uOn.value += ((0.12 + voiceLevel * 0.65) - lightMat.uniforms.uOn.value) * ease(8);
     uniforms.uTime.value = reduced ? 0 : t;
     uniforms.uAssemble.value = assemble;
@@ -714,7 +745,7 @@ async function start() {
     glintMax = built.glintMax;
 
     // No static image plane: Elisa is rendered entirely as live WebGL particles.
-    // The portrait texture is sampled only on the CPU to build the 66,000 point cloud.
+    // The portrait texture is sampled only on the CPU to build the 180,000 point cloud.
 
     const points = new THREE.Points(built.geometry, bustMat);
     points.frustumCulled = false;
