@@ -320,7 +320,7 @@ export default function JarvisOrb() {
       <iframe
         ref={portraitRef}
         className={`portrait-frame${portrait ? " portrait-visible" : " portrait-hidden"}`}
-        src="/elisa-portrait.html?v=30-uniform-body-smooth-lips"
+        src="/elisa-portrait.html?v=31-stratified-particles-natural-face"
         title="Elisa live particle portrait"
         loading="eager"
         allow="autoplay"
@@ -329,6 +329,10 @@ export default function JarvisOrb() {
           // messages sent before its document exists are otherwise discarded.
           portraitRef.current?.contentWindow?.postMessage(
             { type: "elisa-level", level: portraitLevelRef.current },
+            window.location.origin,
+          );
+          portraitRef.current?.contentWindow?.postMessage(
+            { type: "elisa-articulation", value: { open: 0.25, wide: 0.15, round: 0.1 } },
             window.location.origin,
           );
         }}

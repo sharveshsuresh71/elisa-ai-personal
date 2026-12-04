@@ -121,7 +121,7 @@ import * as THREE from 'three';
 THREE.ColorManagement.enabled = false;
 
 /* ——— constants ——— */
-window.__ELISA_PORTRAIT_BUILD__ = '2026-12-04-v30-uniform-body-smooth-lips';
+window.__ELISA_PORTRAIT_BUILD__ = '2026-12-04-v31-stratified-particles-natural-face';
 console.info('[ELISA] portrait build', window.__ELISA_PORTRAIT_BUILD__);
 const PORTRAIT_URL = '/elisa-cutout.png?v=elisa-goddess-20261203';
 const DEPTH_URL = '/elisa-depth.png?v=elisa-goddess-20261203';
@@ -251,10 +251,10 @@ void main(){
   vec3 turned = p;
 
   // Independent gaze: only iris/pupil-region particles follow the pointer.
-  p.x += aEye.y * uGaze.x * 0.026;
-  p.y += aEye.y * uGaze.y * 0.018;
-  // Soft blink: compress the eye cloud vertically around the eye line.
-  p.y += aEye.x * uBlink * aEye.z * 0.012;
+  p.x += aEye.y * uGaze.x * 0.042;
+  p.y += aEye.y * uGaze.y * 0.030;
+  // Close the eye cloud around its own centre; do not move the brows or cheeks.
+  p.y += aEye.x * uBlink * aEye.z * 0.046;
 
   // 2. Keep the neck, shoulders and body perfectly still. Idle breathing and
   // speech response are restricted to the head; jaw response is lower-face only.
@@ -264,20 +264,17 @@ void main(){
   float faceWeight = head * (1.0 - smoothstep(0.55, 1.35, abs(position.x)));
   // These coordinates are in the portrait's actual world space:
   // mouth centre ~= (0.125, 0.232). Keep cheeks and eyes rigid.
-  float jawWeight = head
-    * (1.0 - smoothstep(0.13, 0.29, abs(position.x - 0.125)))
-    * (1.0 - smoothstep(0.035, 0.15, abs(position.y - 0.125)));
-
   // Continuous, eased speech envelope: avoid the old hard threshold that made
   // the lips snap open/closed on every syllable.
   float speech = clamp((uVoice - 0.006) * 4.6, 0.0, 1.0);
   speech = speech * speech * (3.0 - 2.0 * speech);
-  float mouthOpen = speech * (0.34 + 0.66 * uViseme.x);
-  p.y += aMouth.x * mouthOpen * 0.052;           // upper lip lifts smoothly
-  p.y -= aMouth.y * mouthOpen * 0.064;           // lower lip drops smoothly
-  p.z += aMouth.z * mouthOpen * (0.010 + uViseme.z*0.014);
-  p.x += sign(position.x-0.125) * aMouth.z * uViseme.y * mouthOpen * 0.006;
-  p.y -= jawWeight * mouthOpen * 0.010;          // subtle jaw/chin follow-through
+  float mouthOpen = speech * (0.22 + 0.78 * uViseme.x);
+  // Only the lip particles move. Small, eased displacement keeps the mouth
+  // from tearing open into a black hole or dragging the cheeks/jaw.
+  p.y += aMouth.x * mouthOpen * 0.014;
+  p.y -= aMouth.y * mouthOpen * 0.017;
+  p.z += aMouth.z * mouthOpen * (0.003 + uViseme.z*0.004);
+  p.x += sign(position.x-0.125) * aMouth.z * uViseme.y * mouthOpen * 0.002;
 
   // 3. entrance
   float r2 = fract(sin(aRand*91.7)*43758.5453);
@@ -506,13 +503,20 @@ async function buildDotsFromPortrait() {
   const dx = dv.getContext('2d', {willReadFrequently:true});
   dx.drawImage(depthImage,0,0,w,h);
   const depth = dx.getImageData(0,0,w,h).data;
-  const candidates = [];
-  // The cutout alpha is the silhouette mask. Oversample to guarantee an even, stable cloud.
-  for (let y=0; y<h; y++) for (let x=0; x<w; x++) {
-    const k=(y*w+x)*4;
-    if (pixels[k+3] > 96) candidates.push([x,y]);
+  const rowCandidates = new Array(h);
+  let candidateCount = 0;
+  // Keep a separate list per scanline. Even row-wise spacing avoids random
+  // clusters and empty patches in the hair, neck, chest and shoulders.
+  for (let y=0; y<h; y++) {
+    const row=[];
+    for (let x=0; x<w; x++) {
+      const k=(y*w+x)*4;
+      if (pixels[k+3] > 96) row.push(x);
+    }
+    rowCandidates[y]=row;
+    candidateCount += row.length;
   }
-  if (candidates.length < 120000) throw new Error('Elisa portrait mask has too few visible pixels');
+  if (candidateCount < 120000) throw new Error('Elisa portrait mask has too few visible pixels');
   const TOTAL=DOT_COUNT, VISOR=0, LEAVES=0, BODY=TOTAL;
   const P=new Float32Array(TOTAL*3), N=new Float32Array(TOTAL*3);
   const PART=new Float32Array(TOTAL), TONE=new Float32Array(TOTAL), HEAD=new Float32Array(TOTAL);
@@ -547,11 +551,11 @@ async function buildDotsFromPortrait() {
     const lum=(0.2126*pixels[k]+0.7152*pixels[k+1]+0.0722*pixels[k+2])/255;
     // lift dark hair details while retaining eyes, brows, lips and facial contour.
     TONE[i]=Math.max(0.12,Math.min(1,0.18+lum*0.9));
-    COLOR.set([pixels[k]/255,pixels[k+1]/255,pixels[k+2]/255],i*3);
-    // Elisa's supplied cutout is 1200x1308. Her visible lip line is centred
-    // near x=700,y=620. Split the sampled lip cloud at the natural mouth seam.
+    // Warm burgundy, not pure black, for the natural inner-mouth shadow.
     const mx=(px-700)/75, my=(py-622)/30;
     const mouthEllipse=Math.max(0,Math.min(1,(1.10-Math.hypot(mx,my))*5.0));
+    const insideMouth = mouthEllipse > 0.18 && lum < 0.20;
+    COLOR.set(insideMouth ? [0.20,0.045,0.065] : [pixels[k]/255,pixels[k+1]/255,pixels[k+2]/255],i*3);
     const redLip=(pixels[k] > pixels[k+1]*1.16 && pixels[k] > pixels[k+2]*1.18 && pixels[k]-pixels[k+1] > 14) ? 1 : 0;
     const mouthMask=mouthEllipse*redLip*(HEAD[i] > 0.5 ? 1 : 0);
     const seam=Math.max(0,Math.min(1,(py-622)/9));
@@ -572,16 +576,28 @@ async function buildDotsFromPortrait() {
     EYE[i*3+2]=(py-(eyeL<eyeR?444:426))/25;
     RAND[i]=R();
   };
-  // Sample the complete alpha silhouette uniformly. The previous fixed 54%
-  // face quota over-densified the head and left hair/neck/shoulders visibly thin.
-  // 500k points keep approximately the same face detail while filling the body.
-  for(let i=candidates.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]];}
-  for(let i=0;i<BODY;i++){
-    const [x,y]=candidates[i % candidates.length];
-    setDot(i,x+(R()-.5)*0.22,y+(R()-.5)*0.22,0);
+  // Stratified scanline sampling: distribute the 500k points across every
+  // visible row, with evenly spaced x samples per row. This removes the
+  // random clumps/holes left by selecting the first 500k shuffled pixels.
+  const quotas = rowCandidates.map(row => candidateCount ? (row.length * BODY / candidateCount) : 0);
+  const rowCounts = quotas.map(q => Math.floor(q));
+  let remaining = BODY - rowCounts.reduce((a,b)=>a+b,0);
+  const rowOrder = quotas.map((q,y)=>({y,frac:q-Math.floor(q)})).sort((a,b)=>b.frac-a.frac);
+  for(let r=0;r<remaining;r++) rowCounts[rowOrder[r].y]++;
+  let sampleIndex=0;
+  for(let y=0;y<h;y++){
+    const row=rowCandidates[y], count=rowCounts[y];
+    if(!row.length || !count) continue;
+    for(let j=0;j<count;j++){
+      const offset=R();
+      const at=Math.min(row.length-1,Math.floor((j+offset)*row.length/count));
+      const x=row[at];
+      setDot(sampleIndex++,x+(R()-.5)*0.18,y+(R()-.5)*0.18,0);
+    }
   }
+  if(sampleIndex !== BODY) throw new Error(`Particle sampler produced ${sampleIndex}/${BODY} points`);
   let idx=BODY;
-  // All 360,000 slots are used for the portrait cloud; decorative visor/leaf particles are disabled.
+  // All 500,000 slots are used for the portrait cloud; decorative visor/leaf particles are disabled.
   const WORLD=new Float32Array(TOTAL*3), SHADE=new Float32Array(TOTAL*2);
   let glintMin=Infinity,glintMax=-Infinity;
   for(let i=0;i<TOTAL;i++){
@@ -634,7 +650,7 @@ function resize() {
   renderer.setSize(w, h, false);
   const portraitWidth = 3.88;
   const portraitHeight = 4.24;
-  const fitMargin = 1.16;
+  const fitMargin = 1.25;
   const dist = Math.max((portraitHeight * 0.5) / TAN15, (portraitWidth * 0.5) / (TAN15 * aspect)) * fitMargin;
   camera.aspect = aspect;
   camera.position.set(0, -0.15, dist);
@@ -709,9 +725,11 @@ headTarget.set(0, 0);
     const lightRate = 5;
     const headRate = pointer.active ? 2.4 : 1.05;
     // Gaze has a smaller range and faster response than the head, so eyes lead naturally.
+    // Eyes keep making tiny, lifelike saccades even when the pointer is idle.
+    // When the pointer moves, the gaze smoothly follows it independently of the head.
     gazeTarget.set(
-      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.x * 0.9, -0.9, 0.9) : 0,
-      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.y * 0.55, -0.55, 0.55) : 0
+      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.x * 0.9, -0.9, 0.9) : 0.12 * Math.sin(t * 0.62),
+      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.y * 0.55, -0.55, 0.55) : 0.045 * Math.sin(t * 0.41 + 0.8)
     );
     gaze.lerp(gazeTarget, ease(pointer.active ? 8 : 3));
     uniforms.uGaze.value.copy(gaze);
@@ -793,7 +811,7 @@ async function start() {
     glintMax = built.glintMax;
 
     // No static image plane: Elisa is rendered entirely as live WebGL particles.
-    // The portrait texture is sampled only on the CPU to build the 360,000 point cloud.
+    // The portrait texture is sampled only on the CPU to build the 500,000 point cloud.
 
     const points = new THREE.Points(built.geometry, bustMat);
     points.frustumCulled = false;
