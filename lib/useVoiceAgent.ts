@@ -69,10 +69,10 @@ export function useVoiceAgent(opts: UseVoiceAgentOpts = {}) {
         // A low noise gate plus gain makes quiet consonants visible to the
         // portrait. Attack is quicker than release so the mouth follows speech
         // without jittering between individual waveform peaks.
-        const target = Math.max(0, Math.min(1, (rms - 0.0018) * 30));
+        const target = Math.max(0, Math.min(1, (rms - 0.0007) * 42));
         const delta = target - envelope;
         // Fast attack and smooth release: preserve syllables without waveform chatter.
-        envelope += delta * (delta > 0 ? 0.32 : 0.095);
+        envelope += delta * (delta > 0 ? 0.46 : 0.12);
         // Spectral bands add a lightweight vowel-shape estimate to the RMS mouth envelope.
         const bandMean = (from: number, to: number) => {
           let sum = 0; const end = Math.min(to, spectrum.length);
@@ -81,9 +81,9 @@ export function useVoiceAgent(opts: UseVoiceAgentOpts = {}) {
         };
         const low = bandMean(2, 10), mid = bandMean(10, 48), high = bandMean(48, 150);
         const total = low + mid + high + 0.0001;
-        const open = Math.max(0, Math.min(1, (low * 0.85 + mid * 0.95) / total));
-        const wide = Math.max(0, Math.min(1, (mid - low * 0.35) * 2.2));
-        const round = Math.max(0, Math.min(1, (low - mid * 0.25) * 2.0));
+        const open = Math.max(0, Math.min(1, (low * 0.72 + mid * 1.08 + high * 0.18) / total));
+        const wide = Math.max(0, Math.min(1, (mid - low * 0.30) * 2.0));
+        const round = Math.max(0, Math.min(1, (low - mid * 0.30) * 1.8));
         onVoiceLevelRef.current?.(envelope, { open, wide, round });
         analyserRafRef.current = requestAnimationFrame(tick);
       };

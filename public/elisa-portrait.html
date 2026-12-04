@@ -251,10 +251,10 @@ void main(){
   vec3 turned = p;
 
   // Independent gaze: only iris/pupil-region particles follow the pointer.
-  p.x += aEye.y * uGaze.x * 0.095;
-  p.y += aEye.y * uGaze.y * 0.070;
+  p.x += aEye.y * uGaze.x * 0.026;
+  p.y += aEye.y * uGaze.y * 0.018;
   // Close the eye cloud around its own centre; do not move the brows or cheeks.
-  p.y += aEye.x * uBlink * aEye.z * 0.052;
+  p.y += aEye.x * uBlink * aEye.z * 0.026;
 
   // 2. Keep the neck, shoulders and body perfectly still. Idle breathing and
   // speech response are restricted to the head; jaw response is lower-face only.
@@ -268,14 +268,14 @@ void main(){
   // the lips snap open/closed on every syllable.
   // Use the measured remote speech envelope directly. The previous code
   // eased the same signal twice, reducing real speech to almost zero motion.
-  float speech = smoothstep(0.0035, 0.035, uVoice);
+  float speech = smoothstep(0.0012, 0.018, uVoice);
   float mouthOpen = speech * mix(0.58, 1.0, clamp(uViseme.x, 0.0, 1.0));
   // Only the segmented upper/lower lip particles move; no jaw or cheek motion.
   // The displacement is intentionally visible but bounded to avoid a black gap.
-  p.y += aMouth.x * mouthOpen * 0.030;
-  p.y -= aMouth.y * mouthOpen * 0.034;
-  p.z += aMouth.z * mouthOpen * (0.0035 + uViseme.z*0.0035);
-  p.x += sign(position.x-0.125) * aMouth.z * uViseme.y * mouthOpen * 0.0035;
+  p.y += aMouth.x * mouthOpen * 0.038;
+  p.y -= aMouth.y * mouthOpen * 0.042;
+  p.z += aMouth.z * mouthOpen * (0.0040 + uViseme.z*0.0040);
+  p.x += sign(position.x-0.125) * aMouth.z * uViseme.y * mouthOpen * 0.0012;
 
   // 3. entrance
   float r2 = fract(sin(aRand*91.7)*43758.5453);
@@ -719,11 +719,8 @@ function frame(now) {
     let lt;
     if (pointer.active) {
       lt = pointer.hit;
-      // Very subtle, natural cursor tracking
-headTarget.set(
-  THREE.MathUtils.clamp(pointer.ndc.x * 0.065, -0.065, 0.065),
-  THREE.MathUtils.clamp(pointer.ndc.y * 0.025, -0.025, 0.025)
-);
+      // Keep the head and neck locked. Only the iris/pupil particles follow the cursor.
+      headTarget.set(0, 0);
     } else {
       lt = lightTarget.set(1.9 * Math.sin(0.45 * t), 0.5 + 0.8 * Math.cos(0.33 * t), 2.6);
 // Neutral, forward-facing resting pose
@@ -734,11 +731,14 @@ headTarget.set(0, 0);
     // Gaze has a smaller range and faster response than the head, so eyes lead naturally.
     // Eyes keep making tiny, lifelike saccades even when the pointer is idle.
     // When the pointer moves, the gaze smoothly follows it independently of the head.
+    // Small, damped gaze range prevents the eyes from sliding to the far sides.
+    // A subtle centre bias makes the portrait appear to look toward the viewer
+    // instead of mirroring the full screen coordinate range.
     gazeTarget.set(
-      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.x * 0.62, -0.62, 0.62) : 0.30 * Math.sin(t * 0.78) + 0.08 * Math.sin(t * 1.71),
-      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.y * 0.38, -0.38, 0.38) : 0.12 * Math.sin(t * 0.53 + 0.8)
+      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.x * 0.20, -0.20, 0.20) : 0.035 * Math.sin(t * 0.78) + 0.012 * Math.sin(t * 1.71),
+      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.y * 0.12, -0.12, 0.12) : 0.018 * Math.sin(t * 0.53 + 0.8)
     );
-    gaze.lerp(gazeTarget, ease(pointer.active ? 8 : 3));
+    gaze.lerp(gazeTarget, ease(pointer.active ? 5.5 : 2.2));
     uniforms.uGaze.value.copy(gaze);
     uniforms.uViseme.value.lerp(visemeTarget, ease(7.5));
     // Relaxed periodic blink with a rare quick second blink; no constant pulsing.
