@@ -12,6 +12,7 @@
   .msg a{color:#a9c79a}
   .brand{position:fixed;top:20px;left:28px;color:#a9c79a;font:10px Arial,sans-serif;letter-spacing:.38em;pointer-events:none}
   .brand b{display:block;margin-top:3px;color:#eee8d7;font:25px Georgia,serif;letter-spacing:0}
+  .shoulder-fade{position:fixed;left:0;right:0;bottom:0;height:38vh;pointer-events:none;z-index:3;background:linear-gradient(to bottom,rgba(10,14,11,0) 0%,rgba(10,14,11,.85) 60%,#0a0e0b 100%)}
   .status{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);color:#8fa488;font:11px Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;pointer-events:none}
 </style>
 <script type="importmap">
@@ -25,6 +26,7 @@
 </head>
 <body>
 <canvas id="stage" aria-label="Elisa, 3D head"></canvas>
+<div class="shoulder-fade" aria-hidden="true"></div>
 <div class="brand">E · L · I · S · A<b>Elisa.</b></div>
 <div class="status" id="status">Loading head…</div>
 <div class="msg" id="msg" role="alert"></div>
