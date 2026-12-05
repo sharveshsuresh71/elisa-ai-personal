@@ -422,3 +422,6 @@ body {
 .orb-clock { right: 16px; }
 @media (max-width: 760px) { .hud-controls { right: 10px; } .orb-clock { right: 10px; } }
 @media (max-width: 520px) { .hud-btn { font-size: 10px; padding: 8px 10px; } }
+
+/* --- Clean portrait screen: hide extra text overlays --- */
+.hud-title.with-portrait, .hud-hint.with-portrait, .orb-clock-status, .command-status { display: none !important; }
