@@ -320,7 +320,7 @@ export default function JarvisOrb() {
       <iframe
         ref={portraitRef}
         className={`portrait-frame${portrait ? " portrait-visible" : " portrait-hidden"}`}
-        src="/elisa-portrait.html?v=36-lip-mask-crisp-particles"
+        src="/elisa-portrait.html?v=37-systematic-particles"
         title="Elisa live particle portrait"
         loading="eager"
         allow="autoplay"
@@ -331,10 +331,7 @@ export default function JarvisOrb() {
             { type: "elisa-level", level: portraitLevelRef.current },
             window.location.origin,
           );
-          portraitRef.current?.contentWindow?.postMessage(
-            { type: "elisa-articulation", value: { open: 0.25, wide: 0.15, round: 0.1 } },
-            window.location.origin,
-          );
+          // No fake articulation here: mouth shape must come only from real speech data.
         }}
       />
 

@@ -121,7 +121,7 @@ import * as THREE from 'three';
 THREE.ColorManagement.enabled = false;
 
 /* ——— constants ——— */
-window.__ELISA_PORTRAIT_BUILD__ = '2026-12-05-v35-crisp-particles-lip-envelope';
+window.__ELISA_PORTRAIT_BUILD__ = '2026-12-05-v37-systematic-particles';
 console.info('[ELISA] portrait build', window.__ELISA_PORTRAIT_BUILD__);
 const PORTRAIT_URL = '/elisa-cutout.png?v=elisa-goddess-20261203';
 const DEPTH_URL = '/elisa-depth.png?v=elisa-goddess-20261203';
@@ -526,9 +526,28 @@ async function buildDotsFromPortrait() {
   const MOUTH=new Float32Array(TOTAL*3);
   const EYE=new Float32Array(TOTAL*3);
   const widthWorld=3.88, heightWorld=4.24;
+  // v37: clean the depth map before use. Single-pixel depth spikes pushed some
+  // particles far off the portrait (the stray bright dots). Replace any depth
+  // value that differs strongly from its 3x3 neighbourhood median.
+  const cleanDepth=new Float32Array(w*h);
+  const nb=new Float32Array(9);
+  for(let y=0;y<h;y++){
+    for(let x=0;x<w;x++){
+      let n=0;
+      for(let dy=-1;dy<=1;dy++){
+        const yy=Math.max(0,Math.min(h-1,y+dy));
+        for(let dx=-1;dx<=1;dx++){
+          const xx=Math.max(0,Math.min(w-1,x+dx));
+          nb[n++]=depth[(yy*w+xx)*4];
+        }
+      }
+      nb.sort();
+      const med=nb[4], v=depth[(y*w+x)*4];
+      cleanDepth[y*w+x]=Math.abs(v-med)>40 ? med : v;
+    }
+  }
   const zAt=(x,y)=>{
-    const q=(y*w+x)*4;
-    return (depth[q]/255)*1.18;
+    return (cleanDepth[y*w+x]/255)*1.18;
   };
   const normalAt=(x,y)=>{
     const xl=Math.max(0,x-3), xr=Math.min(w-1,x+3), yu=Math.max(0,y-3), yd=Math.min(h-1,y+3);
@@ -595,14 +614,16 @@ async function buildDotsFromPortrait() {
   };
   // Partial Fisher-Yates shuffle across the full 2D silhouette. This removes
   // horizontal scanline bands while keeping a unique, evenly randomized sample.
+  // v37: systematic (stratified) sampling replaces the random shuffle. With far
+  // fewer particles than silhouette pixels, random picking left clumps and holes
+  // (the grain and gaps). Stepping evenly through the silhouette with a small
+  // jitter per particle keeps coverage uniform and continuous.
+  const stride = candidateCount / BODY;
   for(let i=0;i<BODY;i++){
     let pixelIndex;
     if(candidateCount>=BODY){
-      const j=i+Math.floor(R()*(candidateCount-i));
-      const swap=candidatePixels[i];
-      candidatePixels[i]=candidatePixels[j];
-      candidatePixels[j]=swap;
-      pixelIndex=candidatePixels[i];
+      const base = Math.min(candidateCount-1, Math.floor(i*stride + R()*stride));
+      pixelIndex=candidatePixels[base];
     } else {
       // If the alpha silhouette has fewer pixels than the target dot count,
       // reuse random silhouette pixels rather than reading beyond the pool.
@@ -693,6 +714,8 @@ function onPointer(e) {
   }
 }
 window.addEventListener('message', (event) => {
+  // Only accept messages from the parent app on the same origin.
+  if (event.origin !== window.location.origin || event.source !== window.parent) return;
   if (event.data && event.data.type === 'elisa-level') {
     voiceTarget = Math.max(0, Math.min(1, Number(event.data.level) || 0));
   }
