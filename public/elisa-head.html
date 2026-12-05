@@ -92,6 +92,27 @@ window.addEventListener('pointermove', (e) => {
 window.addEventListener('pointerleave', () => { pointerTargetX = 0; pointerTargetY = 0; pointerActive = false; });
 
 let head = null, morph = null;
+// Shared with the GPU: the photo itself is warped around the eyes and mouth in the vertex shader.
+const U = { uGaze: { value: new THREE.Vector2() }, uMouth: { value: 0 }, uBlink: { value: 0 } };
+const FACE_SHADER_HEAD = `
+uniform vec2 uGaze;
+uniform float uMouth;
+uniform float uBlink;
+float bump(vec2 p, vec2 c, float r) { return max(0.0, 1.0 - length(p - c) / r); }
+`;
+const FACE_SHADER_BODY = `
+  vec2 pxy = transformed.xy;
+  // Eyes: gaze shifts the eye region; blink pulls the upper lid down toward the lower lid.
+  float we = max(bump(pxy, vec2(-0.028, 0.194), 0.075), bump(pxy, vec2(0.132, 0.209), 0.075));
+  transformed.x += uGaze.x * 0.010 * we;
+  transformed.y += uGaze.y * 0.007 * we;
+  float upperLid = smoothstep(0.196, 0.214, transformed.y);
+  transformed.y -= uBlink * 0.014 * we * upperLid;
+  // Mouth: only the lips and the area just below them move; the rest of the face stays still.
+  float wm = max(0.0, 1.0 - length((pxy - vec2(0.07, 0.04)) * vec2(1.0, 1.6)) / 0.11);
+  float below = clamp((0.04 - transformed.y) / 0.10, 0.0, 1.0);
+  transformed.y -= uMouth * 0.022 * wm * below;
+`;
 const idx = { mouth: -1, blinkL: -1, blinkR: -1, lookVL: -1, lookVR: -1, lookU: -1, lookD: -1 };
 let pointerActive = false, gazeTX = 0, gazeTY = 0, gazeX = 0, gazeY = 0, nextSaccade = 1.5;
 const blink = { next: 2.5, start: -1, value: 0 };
@@ -140,6 +161,10 @@ function frame() {
     head.rotation.y = 0.04 * Math.sin(t * 0.45) + pointerX * 0.12;
     head.rotation.x = 0.015 * Math.sin(t * 0.37) - pointerY * 0.06;
   }
+  U.uGaze.value.set(gazeX, gazeY);
+  U.uMouth.value = mouthAmt;
+  U.uBlink.value = blink.value;
+  if (head) head.position.y = 0.003 * Math.sin(t * 0.9) + 0.0015 * Math.sin(t * 2.3);
   renderer.render(scene, camera);
 }
 
@@ -162,12 +187,20 @@ new GLTFLoader().load(
       if (o.isMesh) {
         // Show the photograph's own colours, unlit, so the head matches the portrait.
         const map = o.material.map || null;
-        o.material = new THREE.MeshBasicMaterial({
+        const mat = new THREE.MeshBasicMaterial({
           map,
           side: THREE.DoubleSide,
           transparent: true,
           alphaTest: 0.5,
         });
+        mat.onBeforeCompile = (shader) => {
+          Object.assign(shader.uniforms, U);
+          shader.vertexShader = FACE_SHADER_HEAD + shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            '#include <begin_vertex>\n' + FACE_SHADER_BODY
+          );
+        };
+        o.material = mat;
         if (map) map.colorSpace = THREE.SRGBColorSpace;
       }
     });
