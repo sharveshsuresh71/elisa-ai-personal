@@ -595,14 +595,16 @@ async function buildDotsFromPortrait() {
   };
   // Partial Fisher-Yates shuffle across the full 2D silhouette. This removes
   // horizontal scanline bands while keeping a unique, evenly randomized sample.
+  // v37: systematic (stratified) sampling replaces the random shuffle. With far
+  // fewer particles than silhouette pixels, random picking left clumps and holes
+  // (the grain and gaps). Stepping evenly through the silhouette with a small
+  // jitter per particle keeps coverage uniform and continuous.
+  const stride = candidateCount / BODY;
   for(let i=0;i<BODY;i++){
     let pixelIndex;
     if(candidateCount>=BODY){
-      const j=i+Math.floor(R()*(candidateCount-i));
-      const swap=candidatePixels[i];
-      candidatePixels[i]=candidatePixels[j];
-      candidatePixels[j]=swap;
-      pixelIndex=candidatePixels[i];
+      const base = Math.min(candidateCount-1, Math.floor(i*stride + R()*stride));
+      pixelIndex=candidatePixels[base];
     } else {
       // If the alpha silhouette has fewer pixels than the target dot count,
       // reuse random silhouette pixels rather than reading beyond the pool.
@@ -693,6 +695,8 @@ function onPointer(e) {
   }
 }
 window.addEventListener('message', (event) => {
+  // Only accept messages from the parent app on the same origin.
+  if (event.origin !== window.location.origin || event.source !== window.parent) return;
   if (event.data && event.data.type === 'elisa-level') {
     voiceTarget = Math.max(0, Math.min(1, Number(event.data.level) || 0));
   }

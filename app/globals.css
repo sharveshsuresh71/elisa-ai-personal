@@ -307,6 +307,12 @@ body {
 .hud-hint.with-portrait {
   left: 24px;
 }
+/* The portrait iframe draws its own "Elisa." logo at top-left (top 20px, 26px type).
+   Move the HUD title below that logo so the two no longer overlap. */
+.hud-title.with-portrait {
+  top: 64px;
+  left: clamp(20px, 4vw, 64px);
+}
 .command-status {
   max-width: min(320px, 70vw);
   color: #a9c79a;
