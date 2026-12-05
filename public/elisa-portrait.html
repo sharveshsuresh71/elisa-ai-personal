@@ -251,8 +251,8 @@ void main(){
   vec3 turned = p;
 
   // Independent gaze: only iris/pupil-region particles follow the pointer.
-  p.x += aEye.y * uGaze.x * 0.026;
-  p.y += aEye.y * uGaze.y * 0.018;
+  p.x += aEye.y * uGaze.x * 0.055;
+  p.y += aEye.y * uGaze.y * 0.040;
   // Close the eye cloud around its own centre; do not move the brows or cheeks.
   p.y += aEye.x * uBlink * aEye.z * 0.026;
 
@@ -268,8 +268,8 @@ void main(){
   // the lips snap open/closed on every syllable.
   // Use the measured remote speech envelope directly. The previous code
   // eased the same signal twice, reducing real speech to almost zero motion.
-  float speech = smoothstep(0.0012, 0.018, uVoice);
-  float mouthOpen = speech * mix(0.58, 1.0, clamp(uViseme.x, 0.0, 1.0));
+  float speech = smoothstep(0.008, 0.055, uVoice);
+  float mouthOpen = speech * mix(0.22, 1.0, clamp(uViseme.x, 0.0, 1.0));
   // Only the segmented upper/lower lip particles move; no jaw or cheek motion.
   // The displacement is intentionally visible but bounded to avoid a black gap.
   p.y += aMouth.x * mouthOpen * 0.038;
@@ -559,10 +559,12 @@ async function buildDotsFromPortrait() {
     const mouthEllipse=Math.max(0,Math.min(1,(1.10-Math.hypot(mx,my))*5.0));
     const insideMouth = mouthEllipse > 0.18 && lum < 0.20;
     COLOR.set(insideMouth ? [0.20,0.045,0.065] : [pixels[k]/255,pixels[k+1]/255,pixels[k+2]/255],i*3);
-    const redLip=(pixels[k] > pixels[k+1]*1.08 && pixels[k] > pixels[k+2]*1.10 && pixels[k]-pixels[k+1] > 5) ? 1 : 0;
-    // Include softly weighted lip-edge pixels as well as saturated lipstick;
-    // this prevents the lip mask from becoming sparse holes in the point cloud.
-    const mouthMask=mouthEllipse*(redLip ? 1.0 : 0.28)*(HEAD[i] > 0.5 ? 1 : 0);
+    const redExcess = pixels[k] - Math.max(pixels[k+1], pixels[k+2]);
+    const lipColorWeight = Math.max(0, Math.min(1, (redExcess - 2) / 14));
+    const lipBand = Math.max(0, Math.min(1, 1 - Math.abs(py - 622) / 21));
+    // Continuous soft weights keep the lip cloud connected instead of selecting
+    // only isolated saturated-red pixels.
+    const mouthMask=mouthEllipse*Math.max(lipColorWeight, 0.08)*lipBand*(HEAD[i] > 0.5 ? 1 : 0);
     const seam=Math.max(0,Math.min(1,(py-622)/13));
     const seamSmooth=seam*seam*(3-2*seam);
     MOUTH[i*3]=mouthMask*(1-seamSmooth);
@@ -735,10 +737,10 @@ headTarget.set(0, 0);
     // A subtle centre bias makes the portrait appear to look toward the viewer
     // instead of mirroring the full screen coordinate range.
     gazeTarget.set(
-      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.x * 0.20, -0.20, 0.20) : 0.035 * Math.sin(t * 0.78) + 0.012 * Math.sin(t * 1.71),
-      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.y * 0.12, -0.12, 0.12) : 0.018 * Math.sin(t * 0.53 + 0.8)
+      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.x * 0.30, -0.30, 0.30) : 0.075 * Math.sin(t * 0.78) + 0.018 * Math.sin(t * 1.71),
+      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.y * 0.20, -0.20, 0.20) : 0.040 * Math.sin(t * 0.53 + 0.8)
     );
-    gaze.lerp(gazeTarget, ease(pointer.active ? 5.5 : 2.2));
+    gaze.lerp(gazeTarget, ease(pointer.active ? 6.5 : 2.5));
     uniforms.uGaze.value.copy(gaze);
     uniforms.uViseme.value.lerp(visemeTarget, ease(7.5));
     // Relaxed periodic blink with a rare quick second blink; no constant pulsing.

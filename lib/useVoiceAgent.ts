@@ -58,6 +58,10 @@ export function useVoiceAgent(opts: UseVoiceAgentOpts = {}) {
       const samples = new Float32Array(analyser.fftSize);
       const spectrum = new Uint8Array(analyser.frequencyBinCount);
       let envelope = 0;
+      let smoothLow = 0;
+      let smoothMid = 0;
+      let smoothHigh = 0;
+      const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 
       const tick = () => {
         analyser.getFloatTimeDomainData(samples);
@@ -66,25 +70,40 @@ export function useVoiceAgent(opts: UseVoiceAgentOpts = {}) {
         for (let i = 0; i < samples.length; i++) energy += samples[i] * samples[i];
         const rms = Math.sqrt(energy / samples.length);
 
-        // A low noise gate plus gain makes quiet consonants visible to the
-        // portrait. Attack is quicker than release so the mouth follows speech
-        // without jittering between individual waveform peaks.
-        const target = Math.max(0, Math.min(1, (rms - 0.0007) * 42));
+        // Smooth amplitude envelope: quick attack, slower release.
+        const target = clamp01((rms - 0.001) * 48);
         const delta = target - envelope;
-        // Fast attack and smooth release: preserve syllables without waveform chatter.
-        envelope += delta * (delta > 0 ? 0.46 : 0.12);
-        // Spectral bands add a lightweight vowel-shape estimate to the RMS mouth envelope.
+        envelope += delta * (delta > 0 ? 0.58 : 0.17);
+
+        // Spectral balance is only an approximate vowel-shape cue, not phoneme
+        // recognition. Smooth it to avoid flickering between neighbouring frames.
         const bandMean = (from: number, to: number) => {
-          let sum = 0; const end = Math.min(to, spectrum.length);
+          let sum = 0;
+          const end = Math.min(to, spectrum.length);
           for (let i = from; i < end; i++) sum += spectrum[i];
           return end > from ? sum / (end - from) / 255 : 0;
         };
-        const low = bandMean(2, 10), mid = bandMean(10, 48), high = bandMean(48, 150);
-        const total = low + mid + high + 0.0001;
-        const open = Math.max(0, Math.min(1, (low * 0.72 + mid * 1.08 + high * 0.18) / total));
-        const wide = Math.max(0, Math.min(1, (mid - low * 0.30) * 2.0));
-        const round = Math.max(0, Math.min(1, (low - mid * 0.30) * 1.8));
-        onVoiceLevelRef.current?.(envelope, { open, wide, round });
+        const low = bandMean(2, 10);
+        const mid = bandMean(10, 48);
+        const high = bandMean(48, 150);
+        smoothLow += (low - smoothLow) * 0.24;
+        smoothMid += (mid - smoothMid) * 0.24;
+        smoothHigh += (high - smoothHigh) * 0.24;
+
+        const total = smoothLow + smoothMid + smoothHigh + 0.0001;
+        const lowRatio = smoothLow / total;
+        const midRatio = smoothMid / total;
+        const highRatio = smoothHigh / total;
+        const openShape = clamp01(lowRatio * 0.72 + midRatio * 0.95 + highRatio * 0.18);
+        const open = envelope * (0.30 + 0.70 * openShape);
+        const wide = envelope * clamp01(midRatio * 1.25 + highRatio * 0.65);
+        const round = envelope * clamp01(lowRatio * 1.30 + midRatio * 0.25);
+
+        onVoiceLevelRef.current?.(envelope, {
+          open: clamp01(open),
+          wide: clamp01(wide),
+          round: clamp01(round),
+        });
         analyserRafRef.current = requestAnimationFrame(tick);
       };
       tick();
