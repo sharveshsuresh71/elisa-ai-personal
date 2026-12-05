@@ -198,12 +198,17 @@ function buildBodyFill() {
   const geo = new THREE.PlaneGeometry(w, h, 24, 24);
   const pos = geo.attributes.position;
   const col = new Float32Array(pos.count * 4);
+  const smoothstep3 = (e0, e1, v) => { const k = Math.max(0, Math.min(1, (v - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i) / (w / 2);            // -1 .. 1 across the width
     const t = (pos.getY(i) + h / 2) / h;        // 0 at bottom, 1 at top
     const fadeX = Math.max(0, 1 - Math.pow(Math.abs(x), 2.2));
-    const fadeY = Math.pow(Math.max(0, Math.min(1, t)), 0.8);
-    col.set([avg.r, avg.g, avg.b, fadeX * fadeY], i * 4);
+    // Fully transparent at the top edge, rising to full colour just under the shoulder line,
+    // then fading out below it. No hard edge at either side.
+    const yWorld = top - h + (pos.getY(i) + h / 2) * 1 + (top - h / 2 - (top - h / 2)) ;
+    const up = smoothstep3(top, box.min.y, yWorld);
+    const down = 1 - smoothstep3(box.min.y + 0.02, box.min.y - 0.30, yWorld) ;
+    col.set([avg.r, avg.g, avg.b, fadeX * up * down], i * 4);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
   geo.translate(center.x, top - h / 2, center.z);
