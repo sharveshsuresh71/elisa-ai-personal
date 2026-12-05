@@ -693,6 +693,8 @@ function onPointer(e) {
   }
 }
 window.addEventListener('message', (event) => {
+  // Only accept messages from the parent app on the same origin.
+  if (event.origin !== window.location.origin || event.source !== window.parent) return;
   if (event.data && event.data.type === 'elisa-level') {
     voiceTarget = Math.max(0, Math.min(1, Number(event.data.level) || 0));
   }
