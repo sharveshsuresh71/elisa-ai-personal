@@ -24,7 +24,7 @@ function openMemoryDb(): Promise<IDBDatabase> {
   });
 }
 
-export async function saveElisaMemory(text: string, speaker: "you" | "elisa") {
+async function saveLocalMemory(text: string, speaker: "you" | "elisa") {
   const clean = text.trim();
   if (!clean) return;
   const db = await openMemoryDb();
@@ -37,7 +37,7 @@ export async function saveElisaMemory(text: string, speaker: "you" | "elisa") {
   db.close();
 }
 
-export async function getElisaMemories(limit = 40): Promise<ElisaMemoryEntry[]> {
+async function getLocalMemories(limit = 40): Promise<ElisaMemoryEntry[]> {
   const db = await openMemoryDb();
   const rows = await new Promise<ElisaMemoryEntry[]>((resolve, reject) => {
     const tx = db.transaction(STORE, "readonly");
@@ -47,4 +47,37 @@ export async function getElisaMemories(limit = 40): Promise<ElisaMemoryEntry[]> 
   });
   db.close();
   return rows;
+}
+
+/* v37: persistent memory. Neon (server-side, via /api/memory) is the primary store so
+   memories survive refreshes and devices. The browser archive is a fallback only,
+   used when the database is not configured or unreachable. */
+export async function saveElisaMemory(text: string, speaker: "you" | "elisa") {
+  const clean = text.trim();
+  if (!clean) return;
+  const id = `${Date.now()}-${crypto.randomUUID()}`;
+  try {
+    const res = await fetch("/api/memory", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id, text: clean, speaker }),
+    });
+    if (res.ok) return;
+  } catch {
+    // network error: fall through to the local archive
+  }
+  await saveLocalMemory(clean, speaker);
+}
+
+export async function getElisaMemories(limit = 40): Promise<ElisaMemoryEntry[]> {
+  try {
+    const res = await fetch(`/api/memory?limit=${limit}`, { cache: "no-store" });
+    if (res.ok) {
+      const data = (await res.json()) as { memories?: ElisaMemoryEntry[] };
+      if (Array.isArray(data.memories)) return data.memories.slice(0, limit);
+    }
+  } catch {
+    // fall through to the local archive
+  }
+  return getLocalMemories(limit);
 }
