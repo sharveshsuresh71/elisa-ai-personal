@@ -37,7 +37,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const canvas = document.getElementById('stage');
 const statusEl = document.getElementById('status');
 const msgEl = document.getElementById('msg');
-const MODEL_URL = 'elisa-head.glb';
+const MODEL_URL = 'elisa-head.glb?v=2';
 
 function showError(text) {
   msgEl.innerHTML = text + ' <a href="elisa-portrait.html">Open the particle portrait instead</a>.';
@@ -87,11 +87,13 @@ let pointerX = 0, pointerY = 0, pointerTargetX = 0, pointerTargetY = 0;
 window.addEventListener('pointermove', (e) => {
   pointerTargetX = Math.max(-1, Math.min(1, e.clientX / window.innerWidth * 2 - 1));
   pointerTargetY = Math.max(-1, Math.min(1, e.clientY / window.innerHeight * 2 - 1));
+  pointerActive = true;
 }, { passive: true });
-window.addEventListener('pointerleave', () => { pointerTargetX = 0; pointerTargetY = 0; });
+window.addEventListener('pointerleave', () => { pointerTargetX = 0; pointerTargetY = 0; pointerActive = false; });
 
 let head = null, morph = null;
-const idx = { mouth: -1, blinkL: -1, blinkR: -1 };
+const idx = { mouth: -1, blinkL: -1, blinkR: -1, lookVL: -1, lookVR: -1, lookU: -1, lookD: -1 };
+let pointerActive = false, gazeTX = 0, gazeTY = 0, gazeX = 0, gazeY = 0, nextSaccade = 1.5;
 const blink = { next: 2.5, start: -1, value: 0 };
 
 function smoothstep(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
@@ -119,6 +121,16 @@ function frame() {
     if (idx.mouth >= 0) inf[idx.mouth] = mouthAmt;
     if (idx.blinkL >= 0) inf[idx.blinkL] = blink.value;
     if (idx.blinkR >= 0) inf[idx.blinkR] = blink.value;
+    // Eye gaze: follow the cursor, or make small random glances when no cursor is present.
+    if (t > nextSaccade) { gazeTX = (Math.random() * 2 - 1) * 0.5; gazeTY = (Math.random() * 2 - 1) * 0.3; nextSaccade = t + 1.2 + Math.random() * 2.8; }
+    const tx = pointerActive ? pointerTargetX : gazeTX;
+    const ty = pointerActive ? pointerTargetY : gazeTY;
+    gazeX += (tx - gazeX) * (1 - Math.exp(-dt * 6));
+    gazeY += (ty - gazeY) * (1 - Math.exp(-dt * 6));
+    if (idx.lookVL >= 0) inf[idx.lookVL] = Math.max(0, Math.min(1, -gazeX));
+    if (idx.lookVR >= 0) inf[idx.lookVR] = Math.max(0, Math.min(1, gazeX));
+    if (idx.lookU >= 0) inf[idx.lookU] = Math.max(0, Math.min(1, gazeY));
+    if (idx.lookD >= 0) inf[idx.lookD] = Math.max(0, Math.min(1, -gazeY));
   }
   // Gentle idle sway, plus a small turn toward the cursor. The model is one rigid mesh,
   // so only the whole head turns; the features stay where they are.
@@ -142,6 +154,10 @@ new GLTFLoader().load(
         idx.mouth = d.MouthOpen ?? -1;
         idx.blinkL = d.BlinkLeft ?? -1;
         idx.blinkR = d.BlinkRight ?? -1;
+        idx.lookVL = d.LookViewerLeft ?? -1;
+        idx.lookVR = d.LookViewerRight ?? -1;
+        idx.lookU = d.LookUp ?? -1;
+        idx.lookD = d.LookDown ?? -1;
       }
       if (o.isMesh) {
         // Show the photograph's own colours, unlit, so the head matches the portrait.
