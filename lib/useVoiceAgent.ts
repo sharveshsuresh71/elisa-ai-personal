@@ -61,7 +61,6 @@ export function useVoiceAgent(opts: UseVoiceAgentOpts = {}) {
 
       const tick = () => {
         analyser.getFloatTimeDomainData(samples);
-        analyser.getByteFrequencyData(spectrum);
         let energy = 0;
         for (let i = 0; i < samples.length; i++) energy += samples[i] * samples[i];
         const rms = Math.sqrt(energy / samples.length);
@@ -69,23 +68,16 @@ export function useVoiceAgent(opts: UseVoiceAgentOpts = {}) {
         // A low noise gate plus gain makes quiet consonants visible to the
         // portrait. Attack is quicker than release so the mouth follows speech
         // without jittering between individual waveform peaks.
-        const target = Math.max(0, Math.min(1, (rms - 0.0005) * 52));
+        const target = Math.max(0, Math.min(1, (rms - 0.0010) * 40));
         const delta = target - envelope;
         // Fast attack and smooth release: preserve syllables without waveform chatter.
-        envelope += delta * (delta > 0 ? 0.68 : 0.20);
-        // Spectral bands add a lightweight vowel-shape estimate to the RMS mouth envelope.
-        const bandMean = (from: number, to: number) => {
-          let sum = 0; const end = Math.min(to, spectrum.length);
-          for (let i = from; i < end; i++) sum += spectrum[i];
-          return end > from ? sum / (end - from) / 255 : 0;
-        };
-        const low = bandMean(2, 10), mid = bandMean(10, 48), high = bandMean(48, 150);
-        const total = low + mid + high + 0.0001;
-        const lowRatio = low / total, midRatio = mid / total, highRatio = high / total;
-        const open = Math.max(0, Math.min(1, lowRatio * 0.65 + midRatio * 1.05 + highRatio * 0.22));
-        const wide = Math.max(0, Math.min(1, midRatio * 1.35 + highRatio * 0.55));
-        const round = Math.max(0, Math.min(1, lowRatio * 1.45 + midRatio * 0.18));
-        onVoiceLevelRef.current?.(envelope, { open, wide, round });
+        envelope += delta * (delta > 0 ? 0.62 : 0.18);
+        // Drive lip opening from the same smoothed waveform envelope that is
+        // sent to the portrait. FFT energy is not phoneme data and produced
+        // arbitrary vowel shapes, so keep width/rounding neutral until the TTS
+        // pipeline can provide real time-aligned viseme events.
+        const open = Math.max(0, Math.min(1, envelope * 1.15));
+        onVoiceLevelRef.current?.(envelope, { open, wide: 0.12, round: 0.08 });
         analyserRafRef.current = requestAnimationFrame(tick);
       };
       tick();

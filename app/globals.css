@@ -288,6 +288,19 @@ body {
   left: 0;
   width: 100%;
 }
+.overlay-grain.with-portrait {
+  opacity: 0.018;
+}
+.overlay-scanlines.with-portrait {
+  opacity: 0.035;
+}
+.overlay-vignette.with-portrait {
+  background: radial-gradient(
+    ellipse at center,
+    transparent 58%,
+    rgba(0, 0, 0, 0.38) 100%
+  );
+}
 .hud-title.with-portrait,
 .hud-hint.with-portrait {
   left: 24px;

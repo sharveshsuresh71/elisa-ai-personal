@@ -320,7 +320,7 @@ export default function JarvisOrb() {
       <iframe
         ref={portraitRef}
         className={`portrait-frame${portrait ? " portrait-visible" : " portrait-hidden"}`}
-        src="/elisa-portrait.html?v=34-2d-particles-mouth-preserve"
+        src="/elisa-portrait.html?v=35-crisp-particles-lips-envelope"
         title="Elisa live particle portrait"
         loading="eager"
         allow="autoplay"
