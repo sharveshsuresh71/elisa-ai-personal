@@ -11,7 +11,7 @@
 
 ## Not changed yet (still open from the problem list)
 - Depth-map outliers (possible misplaced particles) — not yet filtered
-- Particle grain, streaks, and gaps — sampling changed, needs visual check — not inspected in this pass.
+- Particle grain, streaks, and gaps — sampling changed, needs visual check; not inspected in this pass.
 - Mouth return-to-rest and interruption handling — code path noted, not yet changed or tested.
 - Eye tracking and blinking — existing implementation left as-is.
 - Voice latency — `lib/useVoiceAgent.ts` not changed.
