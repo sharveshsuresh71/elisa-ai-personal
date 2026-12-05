@@ -289,10 +289,12 @@ body {
   width: 100%;
 }
 .overlay-grain.with-portrait {
-  opacity: 0.018;
+  opacity: 0;
+  display: none;
 }
 .overlay-scanlines.with-portrait {
-  opacity: 0.035;
+  opacity: 0;
+  display: none;
 }
 .overlay-vignette.with-portrait {
   background: radial-gradient(

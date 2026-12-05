@@ -189,7 +189,7 @@ const uniforms = {
   uTime: { value: 0 },
   uVoice: { value: 0 },
   uAssemble: { value: 0 },
-  uSize: { value: 17.0 * dpr },
+  uSize: { value: 14.5 * dpr },
   uGlint: { value: -9 },
   uShine: { value: 99 },
   uHead: { value: new THREE.Vector2(0, 0) },
@@ -273,7 +273,7 @@ void main(){
   float mouthOpen = speech * (0.30 + 0.70 * clamp(uViseme.x, 0.0, 1.0));
   // Animate only the lip edge by a small amount. Keep the original mouth cloud,
   // inner-mouth pixels and lip contour intact: no jaw, cheek or face movement.
-  float lipSeparation = mouthOpen * 0.014;
+  float lipSeparation = mouthOpen * 0.022;
   p.y += aMouth.x * lipSeparation * 0.48;
   p.y -= aMouth.y * lipSeparation * 0.52;
   p.z += aMouth.z * mouthOpen * (0.0012 + uViseme.z*0.0010);
@@ -329,7 +329,7 @@ void main(){
   // 11. size
   vec4 mv = viewMatrix*vec4(pos,1.0);
   gl_Position = projectionMatrix*mv;
-  gl_PointSize = uSize*(0.38+r2*r2*0.92)*(1.0+sh*0.30)/max(-mv.z,0.001);
+  gl_PointSize = uSize*(0.38+r2*r2*0.92)*(1.0+sh*0.22)/max(-mv.z,0.001);
 
   vB = clamp(b,0.72,1.32); vA = a; vPart = aPart; vGlint = gl; vShine = sh; vTone = aTone; vColor = aColor;
 }
@@ -349,7 +349,7 @@ varying vec3 vColor;
 void main(){
   float d = length(gl_PointCoord-vec2(0.5));
   if(d>0.5) discard;
-  float g = (1.0-smoothstep(0.34,0.50,d))*vA*0.98;
+  float g = (1.0-smoothstep(0.405,0.495,d))*vA*0.98;
   // Preserve Elisa's photographic tonal structure: dark hair and eyes stay dark,
   // skin stays warm, and highlights do not bloom into a white mesh.
   vec3 source = clamp(vColor,0.0,1.0);
@@ -560,17 +560,18 @@ async function buildDotsFromPortrait() {
 
     // Soft lip-only weights: preserve the complete mouth silhouette and animate
     // only the vermilion lip edge. Normalize coordinates for the source image size.
-    const mx=(px-w*(710/1200))/(w*(90/1200));
-    const my=(py-h*(628/1308))/(h*(42/1308));
-    const mouthEllipse=Math.max(0,Math.min(1,(1.18-Math.hypot(mx,my))*3.2));
+    // Calibrated against the actual elisa-cutout.png (1200x1308): the lip
+    // centre is around x=690,y=602. The previous v35 mask used y=628 and
+    // therefore missed much of the vermilion lip surface.
+    const mx=(px-w*(690/1200))/(w*(88/1200));
+    const my=(py-h*(602/1308))/(h*(39/1308));
+    const mouthEllipse=Math.max(0,Math.min(1,(1.16-Math.hypot(mx,my))*3.5));
     const redExcess=pixels[k]-Math.max(pixels[k+1],pixels[k+2]);
-    // The lip vermilion is substantially redder than the surrounding skin.
-    // Exclude the neutral teeth/inner-mouth pixels so they remain intact.
-    const lipColorWeight=Math.max(0,Math.min(1,(redExcess-28)/36));
-    const lipBand=Math.max(0,Math.min(1,1-Math.abs(my)/1.08));
-    // Follow the slight diagonal of the closed-mouth seam. Keep the seam itself
-    // stationary; only the upper and lower lip surfaces receive displacement.
-    const mouthLineY=623-(px-710)*0.035;
+    // Keep the moving mask on the colored lip tissue, excluding teeth and skin.
+    const lipColorWeight=Math.max(0,Math.min(1,(redExcess-24)/32));
+    const lipBand=Math.max(0,Math.min(1,1-Math.abs(my)/1.10));
+    // The seam itself remains fixed; upper and lower vermilion bands separate.
+    const mouthLineY=602-(px-690)*0.035;
     const seamDistance=Math.abs(py-mouthLineY);
     const seamKeep=Math.max(0,Math.min(1,(seamDistance-4)/8));
     const mouthMask=mouthEllipse*lipColorWeight*lipBand*seamKeep*(HEAD[i]>0.5?1:0);
@@ -674,7 +675,7 @@ function resize() {
   const worldPerPx = (2 * dist * TAN15) / h;
   uniforms.uRingRadius.value = 92 * worldPerPx;
   uniforms.uRingCenter.value.copy(TARGET);
-  uniforms.uSize.value = 17 * dpr;
+  uniforms.uSize.value = 14.5 * dpr;
 }
 window.addEventListener('resize', resize);
 
