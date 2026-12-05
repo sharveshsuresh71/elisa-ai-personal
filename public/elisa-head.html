@@ -37,7 +37,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const canvas = document.getElementById('stage');
 const statusEl = document.getElementById('status');
 const msgEl = document.getElementById('msg');
-const MODEL_URL = 'elisa-head.glb?v=2';
+const MODEL_URL = 'elisa-head.glb?v=3';
 
 function showError(text) {
   msgEl.innerHTML = text + ' <a href="elisa-portrait.html">Open the particle portrait instead</a>.';
@@ -92,6 +92,7 @@ window.addEventListener('pointermove', (e) => {
 window.addEventListener('pointerleave', () => { pointerTargetX = 0; pointerTargetY = 0; pointerActive = false; });
 
 let head = null, morph = null, headMap = null, bodyFill = null;
+const bones = {}, restQ = {};
 // Shared with the GPU: the photo itself is warped around the eyes and mouth in the vertex shader.
 const U = { uGaze: { value: new THREE.Vector2() }, uMouth: { value: 0 }, uBlink: { value: 0 } };
 const FACE_SHADER_HEAD = `
@@ -167,6 +168,16 @@ function frame() {
     head.rotation.y = 0.04 * Math.sin(t * 0.45) + pointerX * 0.12;
     head.rotation.x = 0.015 * Math.sin(t * 0.37) - pointerY * 0.06;
   }
+  // Skeleton: each eye turns toward the gaze, and the jaw drops when she speaks.
+  const _q = new THREE.Quaternion(), _e = new THREE.Euler();
+  const setBone = (name, x, y) => {
+    const b = bones[name]; if (!b) return;
+    _e.set(x, y, 0); _q.setFromEuler(_e);
+    b.quaternion.copy(restQ[name]).multiply(_q);
+  };
+  setBone('EyeL', -gazeY * 0.10, gazeX * 0.16);
+  setBone('EyeR', -gazeY * 0.10, gazeX * 0.16);
+  setBone('Jaw', mouthAmt * 0.07, 0);
   U.uGaze.value.set(gazeX, gazeY);
   U.uMouth.value = mouthAmt;
   U.uBlink.value = blink.value;
@@ -233,6 +244,7 @@ new GLTFLoader().load(
         idx.lookU = d.LookUp ?? -1;
         idx.lookD = d.LookDown ?? -1;
       }
+      if (o.isBone) { bones[o.name] = o; restQ[o.name] = o.quaternion.clone(); }
       if (o.isMesh) {
         // Show the photograph's own colours, unlit, so the head matches the portrait.
         const map = o.material.map || null;
@@ -243,13 +255,6 @@ new GLTFLoader().load(
           transparent: true,
           alphaTest: 0.5,
         });
-        mat.onBeforeCompile = (shader) => {
-          Object.assign(shader.uniforms, U);
-          shader.vertexShader = FACE_SHADER_HEAD + shader.vertexShader.replace(
-            '#include <begin_vertex>',
-            '#include <begin_vertex>\n' + FACE_SHADER_BODY
-          );
-        };
         o.material = mat;
         if (map) map.colorSpace = THREE.SRGBColorSpace;
       }
