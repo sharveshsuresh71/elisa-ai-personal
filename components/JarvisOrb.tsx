@@ -320,7 +320,7 @@ export default function JarvisOrb() {
       <iframe
         ref={portraitRef}
         className={`portrait-frame${portrait ? " portrait-visible" : " portrait-hidden"}`}
-        src="/elisa-portrait.html?v=34-natural-lip-eye"
+        src="/elisa-portrait.html?v=34-2d-particles-mouth-preserve"
         title="Elisa live particle portrait"
         loading="eager"
         allow="autoplay"
@@ -332,7 +332,7 @@ export default function JarvisOrb() {
             window.location.origin,
           );
           portraitRef.current?.contentWindow?.postMessage(
-            { type: "elisa-articulation", value: { open: 0, wide: 0, round: 0 } },
+            { type: "elisa-articulation", value: { open: 0.25, wide: 0.15, round: 0.1 } },
             window.location.origin,
           );
         }}

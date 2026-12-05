@@ -250,9 +250,10 @@ void main(){
   vec3 n = normalize(mix(aNormal, rotatedNormal, head));
   vec3 turned = p;
 
-  // Independent gaze: only iris/pupil-region particles follow the pointer.
-  p.x += aEye.y * uGaze.x * 0.055;
-  p.y += aEye.y * uGaze.y * 0.040;
+  // Independent gaze: iris/pupil-region particles move together, with a
+  // slightly stronger but bounded range so the eye motion is visible.
+  p.x += aEye.y * uGaze.x * 0.040;
+  p.y += aEye.y * uGaze.y * 0.030;
   // Close the eye cloud around its own centre; do not move the brows or cheeks.
   p.y += aEye.x * uBlink * aEye.z * 0.026;
 
@@ -268,14 +269,15 @@ void main(){
   // the lips snap open/closed on every syllable.
   // Use the measured remote speech envelope directly. The previous code
   // eased the same signal twice, reducing real speech to almost zero motion.
-  float speech = smoothstep(0.008, 0.055, uVoice);
-  float mouthOpen = speech * mix(0.22, 1.0, clamp(uViseme.x, 0.0, 1.0));
-  // Only the segmented upper/lower lip particles move; no jaw or cheek motion.
-  // The displacement is intentionally visible but bounded to avoid a black gap.
-  p.y += aMouth.x * mouthOpen * 0.038;
-  p.y -= aMouth.y * mouthOpen * 0.042;
-  p.z += aMouth.z * mouthOpen * (0.0040 + uViseme.z*0.0040);
-  p.x += sign(position.x-0.125) * aMouth.z * uViseme.y * mouthOpen * 0.0012;
+  float speech = smoothstep(0.003, 0.035, uVoice);
+  float mouthOpen = speech * (0.25 + 0.75 * clamp(uViseme.x, 0.0, 1.0));
+  // Animate only the lip edge by a small amount. Keep the original mouth cloud,
+  // inner-mouth pixels and lip contour intact: no jaw, cheek or face movement.
+  float lipSeparation = mouthOpen * 0.010;
+  p.y += aMouth.x * lipSeparation * 0.48;
+  p.y -= aMouth.y * lipSeparation * 0.52;
+  p.z += aMouth.z * mouthOpen * (0.0012 + uViseme.z*0.0010);
+  p.x += sign(position.x-0.125) * aMouth.z * uViseme.y * mouthOpen * 0.00045;
 
   // 3. entrance
   float r2 = fract(sin(aRand*91.7)*43758.5453);
@@ -504,20 +506,18 @@ async function buildDotsFromPortrait() {
   const dx = dv.getContext('2d', {willReadFrequently:true});
   dx.drawImage(depthImage,0,0,w,h);
   const depth = dx.getImageData(0,0,w,h).data;
-  const rowCandidates = new Array(h);
+  // Build one 2D candidate pool. Sampling each scanline independently creates
+  // visible horizontal particle bands ("line-line" texture), so do not sample
+  // row-by-row. A shuffled 2D pool distributes points in both axes.
   let candidateCount = 0;
-  // Keep a separate list per scanline. Even row-wise spacing avoids random
-  // clusters and empty patches in the hair, neck, chest and shoulders.
-  for (let y=0; y<h; y++) {
-    const row=[];
-    for (let x=0; x<w; x++) {
-      const k=(y*w+x)*4;
-      if (pixels[k+3] > 96) row.push(x);
-    }
-    rowCandidates[y]=row;
-    candidateCount += row.length;
+  for (let p=0; p<w*h; p++) {
+    if (pixels[p*4+3] > 96) candidateCount++;
   }
   if (candidateCount < 120000) throw new Error('Elisa portrait mask has too few visible pixels');
+  const candidatePixels = new Uint32Array(candidateCount);
+  for (let p=0, n=0; p<w*h; p++) {
+    if (pixels[p*4+3] > 96) candidatePixels[n++] = p;
+  }
   const TOTAL=DOT_COUNT, VISOR=0, LEAVES=0, BODY=TOTAL;
   const P=new Float32Array(TOTAL*3), N=new Float32Array(TOTAL*3);
   const PART=new Float32Array(TOTAL), TONE=new Float32Array(TOTAL), HEAD=new Float32Array(TOTAL);
@@ -554,18 +554,20 @@ async function buildDotsFromPortrait() {
     const lum=(0.2126*pixels[k]+0.7152*pixels[k+1]+0.0722*pixels[k+2])/255;
     // lift dark hair details while retaining eyes, brows, lips and facial contour.
     TONE[i]=Math.max(0.12,Math.min(1,0.18+lum*0.9));
-    // Warm burgundy, not pure black, for the natural inner-mouth shadow.
-    const mx=(px-700)/75, my=(py-622)/30;
-    const mouthEllipse=Math.max(0,Math.min(1,(1.10-Math.hypot(mx,my))*5.0));
-    const insideMouth = mouthEllipse > 0.18 && lum < 0.20;
-    COLOR.set(insideMouth ? [0.20,0.045,0.065] : [pixels[k]/255,pixels[k+1]/255,pixels[k+2]/255],i*3);
-    const redExcess = pixels[k] - Math.max(pixels[k+1], pixels[k+2]);
-    const lipColorWeight = Math.max(0, Math.min(1, (redExcess - 2) / 14));
-    const lipBand = Math.max(0, Math.min(1, 1 - Math.abs(py - 622) / 21));
-    // Continuous soft weights keep the lip cloud connected instead of selecting
-    // only isolated saturated-red pixels.
-    const mouthMask=mouthEllipse*Math.max(lipColorWeight, 0.08)*lipBand*(HEAD[i] > 0.5 ? 1 : 0);
-    const seam=Math.max(0,Math.min(1,(py-622)/13));
+    // Keep every original mouth pixel and its original colour. The previous
+    // dark-pixel recolour made the mouth look like a black cut-out when it moved.
+    COLOR.set([pixels[k]/255,pixels[k+1]/255,pixels[k+2]/255],i*3);
+
+    // Soft lip-only weights: preserve the complete mouth silhouette and animate
+    // only the vermilion lip edge. Normalize coordinates for the source image size.
+    const mx=(px-w*(700/1200))/(w*(75/1200));
+    const my=(py-h*(622/1308))/(h*(30/1308));
+    const mouthEllipse=Math.max(0,Math.min(1,(1.18-Math.hypot(mx,my))*3.2));
+    const redExcess=pixels[k]-Math.max(pixels[k+1],pixels[k+2]);
+    const lipColorWeight=Math.max(0,Math.min(1,(redExcess-1)/18));
+    const lipBand=Math.max(0,Math.min(1,1-Math.abs(my)/1.12));
+    const mouthMask=mouthEllipse*Math.max(lipColorWeight,0.12)*lipBand*(HEAD[i]>0.5?1:0);
+    const seam=Math.max(0,Math.min(1,(my+0.12)/0.55));
     const seamSmooth=seam*seam*(3-2*seam);
     MOUTH[i*3]=mouthMask*(1-seamSmooth);
     MOUTH[i*3+1]=mouthMask*seamSmooth;
@@ -583,28 +585,24 @@ async function buildDotsFromPortrait() {
     EYE[i*3+2]=(py-(eyeL<eyeR?444:426))/25;
     RAND[i]=R();
   };
-  // Stratified scanline sampling: distribute the 500k points across every
-  // visible row, with evenly spaced x samples per row. This removes the
-  // random clumps/holes left by selecting the first 500k shuffled pixels.
-  const quotas = rowCandidates.map(row => candidateCount ? (row.length * BODY / candidateCount) : 0);
-  const rowCounts = quotas.map(q => Math.floor(q));
-  let remaining = BODY - rowCounts.reduce((a,b)=>a+b,0);
-  const rowOrder = quotas.map((q,y)=>({y,frac:q-Math.floor(q)})).sort((a,b)=>b.frac-a.frac);
-  for(let r=0;r<remaining;r++) rowCounts[rowOrder[r].y]++;
-  let sampleIndex=0;
-  for(let y=0;y<h;y++){
-    const row=rowCandidates[y], count=rowCounts[y];
-    if(!row.length || !count) continue;
-    for(let j=0;j<count;j++){
-      const offset=R();
-      const at=Math.min(row.length-1,Math.floor((j+offset)*row.length/count));
-      const x=row[at];
-      // Blue-noise-like subpixel jitter breaks scanline banding while keeping
-      // every point inside the antialiased silhouette mask.
-      setDot(sampleIndex++,x+(R()-.5)*0.72,y+(R()-.5)*0.72,0);
+  // Partial Fisher-Yates shuffle across the full 2D silhouette. This removes
+  // horizontal scanline bands while keeping a unique, evenly randomized sample.
+  for(let i=0;i<BODY;i++){
+    let pixelIndex;
+    if(candidateCount>=BODY){
+      const j=i+Math.floor(R()*(candidateCount-i));
+      const swap=candidatePixels[i];
+      candidatePixels[i]=candidatePixels[j];
+      candidatePixels[j]=swap;
+      pixelIndex=candidatePixels[i];
+    } else {
+      // If the alpha silhouette has fewer pixels than the target dot count,
+      // reuse random silhouette pixels rather than reading beyond the pool.
+      pixelIndex=candidatePixels[Math.floor(R()*candidateCount)];
     }
+    const x=pixelIndex%w, y=Math.floor(pixelIndex/w);
+    setDot(i,x+(R()-.5)*0.45,y+(R()-.5)*0.45,0);
   }
-  if(sampleIndex !== BODY) throw new Error(`Particle sampler produced ${sampleIndex}/${BODY} points`);
   let idx=BODY;
   // All 500,000 slots are used for the portrait cloud; decorative visor/leaf particles are disabled.
   const WORLD=new Float32Array(TOTAL*3), SHADE=new Float32Array(TOTAL*2);
@@ -737,10 +735,10 @@ headTarget.set(0, 0);
     // A subtle centre bias makes the portrait appear to look toward the viewer
     // instead of mirroring the full screen coordinate range.
     gazeTarget.set(
-      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.x * 0.30, -0.30, 0.30) : 0.075 * Math.sin(t * 0.78) + 0.018 * Math.sin(t * 1.71),
-      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.y * 0.20, -0.20, 0.20) : 0.040 * Math.sin(t * 0.53 + 0.8)
+      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.x * 0.20, -0.20, 0.20) : 0.035 * Math.sin(t * 0.78) + 0.012 * Math.sin(t * 1.71),
+      pointer.active ? THREE.MathUtils.clamp(pointer.ndc.y * 0.12, -0.12, 0.12) : 0.018 * Math.sin(t * 0.53 + 0.8)
     );
-    gaze.lerp(gazeTarget, ease(pointer.active ? 6.5 : 2.5));
+    gaze.lerp(gazeTarget, ease(pointer.active ? 5.5 : 2.2));
     uniforms.uGaze.value.copy(gaze);
     uniforms.uViseme.value.lerp(visemeTarget, ease(7.5));
     // Relaxed periodic blink with a rare quick second blink; no constant pulsing.
