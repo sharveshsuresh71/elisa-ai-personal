@@ -103,15 +103,21 @@ float bump(vec2 p, vec2 c, float r) { return max(0.0, 1.0 - length(p - c) / r); 
 const FACE_SHADER_BODY = `
   vec2 pxy = transformed.xy;
   // Eyes: gaze shifts the eye region; blink pulls the upper lid down toward the lower lid.
-  float we = max(bump(pxy, vec2(-0.028, 0.194), 0.075), bump(pxy, vec2(0.132, 0.209), 0.075));
-  transformed.x += uGaze.x * 0.010 * we;
-  transformed.y += uGaze.y * 0.007 * we;
-  float upperLid = smoothstep(0.196, 0.214, transformed.y);
-  transformed.y -= uBlink * 0.014 * we * upperLid;
+  // Tighter regions and smaller shifts: the eye turns a little, the lids close softly.
+  float wL = bump(pxy, vec2(-0.028, 0.194), 0.050);
+  float wR = bump(pxy, vec2(0.132, 0.209), 0.050);
+  float we = max(wL, wR);
+  float we2 = we * we * (3.0 - 2.0 * we);
+  transformed.x += uGaze.x * 0.0045 * we2;
+  transformed.y += uGaze.y * 0.0030 * we2;
+  float upperLid = smoothstep(0.200, 0.212, transformed.y) * we2;
+  transformed.y -= uBlink * 0.009 * upperLid;
   // Mouth: only the lips and the area just below them move; the rest of the face stays still.
-  float wm = max(0.0, 1.0 - length((pxy - vec2(0.07, 0.04)) * vec2(1.0, 1.6)) / 0.11);
-  float below = clamp((0.04 - transformed.y) / 0.10, 0.0, 1.0);
-  transformed.y -= uMouth * 0.022 * wm * below;
+  // Only the lower lip and chin area drop a little; the upper lip and corners stay put.
+  float wm = max(0.0, 1.0 - length((pxy - vec2(0.07, 0.04)) * vec2(1.0, 1.8)) / 0.085);
+  wm = wm * wm * (3.0 - 2.0 * wm);
+  float below = clamp((0.035 - transformed.y) / 0.07, 0.0, 1.0);
+  transformed.y -= uMouth * 0.010 * wm * below;
 `;
 const idx = { mouth: -1, blinkL: -1, blinkR: -1, lookVL: -1, lookVR: -1, lookU: -1, lookD: -1 };
 let pointerActive = false, gazeTX = 0, gazeTY = 0, gazeX = 0, gazeY = 0, nextSaccade = 1.5;
@@ -127,7 +133,7 @@ function frame() {
 
   // Voice: fast open, slower close, so the mouth releases naturally after speech.
   voice += (voiceTarget - voice) * (1 - Math.exp(-dt * (voiceTarget > voice ? 18 : 7)));
-  const mouthAmt = smoothstep((voice - 0.03) / 0.5);
+  const mouthAmt = 0.6 * smoothstep((voice - 0.03) / 0.5);
 
   // Blink: random interval, short close and open.
   if (blink.start < 0 && t > blink.next) blink.start = t;
@@ -173,22 +179,35 @@ function frame() {
 // fading to transparent so it blends into the background.
 function buildBodyFill() {
   if (!headMap || !head) return;
+  // Sample the garment colour from the bottom edge of the photo (centre band only, to skip skin at the sides).
+  const img = headMap.image;
+  const cv = document.createElement('canvas');
+  cv.width = 64; cv.height = 64;
+  const cx2 = cv.getContext('2d');
+  cx2.drawImage(img, 0, Math.max(0, img.height - 60), img.width, 60, 0, 0, 64, 64);
+  const px = cx2.getImageData(16, 4, 32, 40).data;
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < px.length; i += 4) { if (px[i + 3] > 200) { r += px[i]; g += px[i + 1]; b += px[i + 2]; n++; } }
+  if (!n) return;
+  const avg = new THREE.Color().setRGB(r / n / 255, g / n / 255, b / n / 255, THREE.SRGBColorSpace);
+
   const box = new THREE.Box3().setFromObject(head);
   const center = box.getCenter(new THREE.Vector3());
-  const w = (box.max.x - box.min.x) * 1.3;
-  const top = box.min.y + 0.03, h = 1.5;
-  const geo = new THREE.PlaneGeometry(w, h, 1, 16);
-  const pos = geo.attributes.position, uv = geo.attributes.uv;
+  const w = (box.max.x - box.min.x) * 1.05;
+  const top = box.min.y + 0.08, h = 1.6;
+  const geo = new THREE.PlaneGeometry(w, h, 24, 24);
+  const pos = geo.attributes.position;
   const col = new Float32Array(pos.count * 4);
   for (let i = 0; i < pos.count; i++) {
-    const t = Math.max(0, Math.min(1, (pos.getY(i) + h / 2) / h)); // 1 at top, 0 at bottom
-    uv.setY(i, 0.997); // sample the photo's bottom edge row
-    col.set([1, 1, 1, Math.pow(t, 0.6)], i * 4);
+    const x = pos.getX(i) / (w / 2);            // -1 .. 1 across the width
+    const t = (pos.getY(i) + h / 2) / h;        // 0 at bottom, 1 at top
+    const fadeX = Math.max(0, 1 - Math.pow(Math.abs(x), 2.2));
+    const fadeY = Math.pow(Math.max(0, Math.min(1, t)), 0.8);
+    col.set([avg.r, avg.g, avg.b, fadeX * fadeY], i * 4);
   }
-  uv.needsUpdate = true;
   geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
   geo.translate(center.x, top - h / 2, center.z);
-  const mat = new THREE.MeshBasicMaterial({ map: headMap, vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false });
   bodyFill = new THREE.Mesh(geo, mat);
   scene.add(bodyFill);
 }
