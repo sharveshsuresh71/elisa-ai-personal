@@ -14,10 +14,8 @@
 - `public/elisa-portrait.html`: depth map is cleaned with a 3x3 median filter before use, which removes single-pixel depth spikes that pushed some particles off the portrait (the stray bright dots). Build passes; NOT visually verified.
 
 ## Not changed yet (still open from the problem list)
-- Particle grain, streaks, and gaps — sampling changed, shoulders still speckled, needs visual check
-- Live lip-sync and mouth return-to-rest — not changed, needs live test
-- Eye movement visibility — not changed
-- Neon persistent memory — not built — not inspected in this pass.
+- Particle grain, streaks, and gaps — sampling changed; shoulders still speckled, needs visual check.
+- Neon persistent memory — not built or inspected in this pass.
 - Mouth return-to-rest and interruption handling — code path noted, not yet changed or tested.
 - Eye tracking and blinking — existing implementation left as-is.
 - Voice latency — `lib/useVoiceAgent.ts` not changed.
