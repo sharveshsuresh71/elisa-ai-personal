@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Elisa — Pink Rider</title>
-<meta name="description" content="Hover to reveal the pink rider.">
+<title>Elisa — Personal Assistant</title>
+<meta name="description" content="Hover to meet Elisa, your personal assistant.">
 <link rel="preload" as="image" href="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261103_152350_4fd91a2b-94c2-4b86-834f-3b7f9a716d5b.png">
 <link rel="preload" as="image" href="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261103_152354_98c21034-6558-4210-a810-8232cf9d2557.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -98,22 +98,22 @@ body{
     Elisa
   </a>
   <nav class="links">
-    <a href="#">Rides</a> <a href="#">Lookbooks</a> <a href="#">Journal</a>
-    <a class="cta" href="#">Say hi! <span aria-hidden="true">↗</span></a>
+    <a href="#">Schedule</a> <a href="#">Memory</a> <a href="#">Voice</a>
+    <a class="cta" href="#">Talk to Elisa <span aria-hidden="true">↗</span></a>
   </nav>
 </header>
 
-<section class="hero" id="hero" aria-label="Hover to reveal the pink rider">
+<section class="hero" id="hero" aria-label="Hover to meet Elisa">
   <div class="marquees" aria-hidden="true">
-    <div class="row ghost"><span>Dream Ride Sparkle</span><span>Dream Ride Sparkle</span><span>Dream Ride Sparkle</span><span>Dream Ride Sparkle</span></div>
-    <div class="row solid"><span>Ride Pretty Stay Bolder</span><span>Ride Pretty Stay Bolder</span><span>Ride Pretty Stay Bolder</span><span>Ride Pretty Stay Bolder</span></div>
+    <div class="row ghost"><span>Always On Call</span><span>Always On Call</span><span>Always On Call</span><span>Always On Call</span></div>
+    <div class="row solid"><span>Your Personal Assistant</span><span>Your Personal Assistant</span><span>Your Personal Assistant</span><span>Your Personal Assistant</span></div>
   </div>
   <div class="figure" id="figure">
-    <img id="front" alt="Elisa in a white ribbed top" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261103_152350_4fd91a2b-94c2-4b86-834f-3b7f9a716d5b.png">
+    <img id="front" alt="Elisa, personal assistant" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261103_152350_4fd91a2b-94c2-4b86-834f-3b7f9a716d5b.png">
     <canvas id="reveal" aria-hidden="true"></canvas>
   </div>
-  <p class="hint"><i></i><span id="hintText">Move your cursor to suit up</span></p>
-  <span class="tag">Pink Rider · SS27</span>
+  <p class="hint"><i></i><span id="hintText">Move your cursor to meet Elisa</span></p>
+  <span class="tag">Elisa · Personal Assistant</span>
 </section>
 
 <script>
@@ -151,7 +151,7 @@ body{
   const touchMQ = matchMedia("(hover: none), (pointer: coarse)");
   function syncTouch() {
     coarse = touchMQ.matches;
-    hintText.textContent = coarse ? "Drag to suit up" : "Move your cursor to suit up";
+    hintText.textContent = coarse ? "Drag to meet Elisa" : "Move your cursor to meet Elisa";
   }
   syncTouch();
   touchMQ.addEventListener("change", syncTouch);
