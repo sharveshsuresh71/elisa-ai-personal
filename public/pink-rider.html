@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Mina Hwang-Seo — Pink Rider</title>
-<meta name="description" content="Hover to reveal the pink rider.">
-<link rel="preload" as="image" href="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261103_152350_4fd91a2b-94c2-4b86-834f-3b7f9a716d5b.png">
-<link rel="preload" as="image" href="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261103_152354_98c21034-6558-4210-a810-8232cf9d2557.png">
+<title>Elisa — Personal Assistant</title>
+<meta name="description" content="Hover to meet Elisa, your personal assistant.">
+<link rel="preload" as="image" href="/elisa-cutout.png">
+<link rel="preload" as="image" href="/elisa-cutout.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
@@ -17,8 +17,8 @@
   --ink:#0d1420;
   --muted:#5d6b82;
   --ghost:#c3d1e6;
-  --accent:#2f7bff;
-  --accent-ink:#ffffff;
+  --accent:#ffc93c;
+  --accent-ink:#0d1420;
   --gutter:clamp(16px, 2.4vw, 32px);
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -40,7 +40,7 @@ body{
 .links a{color:var(--muted);text-decoration:none;font-size:14px;transition:color .2s;}
 .links a:hover{color:var(--ink);}
 .links .cta{background:var(--accent);color:var(--accent-ink);font-weight:500;padding:10px 18px;border-radius:10px;display:inline-flex;gap:6px;align-items:center;transition:transform .2s, background .2s;}
-.links .cta:hover{color:#fff;background:#1f63e0;transform:translateY(-1px);}
+.links .cta:hover{color:#0d1420;background:#ffb300;transform:translateY(-1px);}
 
 /* HERO */
 .hero{
@@ -98,33 +98,33 @@ body{
 <header class="nav">
   <a class="brand" href="#">
     <span class="brand-mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#0d1420" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
     </span>
-    Mina Hwang-Seo
+    Elisa
   </a>
   <nav class="links">
-    <a href="#">Rides</a> <a href="#">Lookbooks</a> <a href="#">Journal</a>
-    <a class="cta" href="#">Say hi! <span aria-hidden="true">↗</span></a>
+    <a href="#">Schedule</a> <a href="#">Memory</a> <a href="#">Voice</a>
+    <a class="cta" href="#">Talk to Elisa <span aria-hidden="true">↗</span></a>
   </nav>
 </header>
 
-<section class="hero" id="hero" aria-label="Hover to reveal the pink rider">
+<section class="hero" id="hero" aria-label="Hover to meet Elisa">
   <div class="marquees" aria-hidden="true">
-    <div class="row ghost"><span>Dream Ride Sparkle</span><span>Dream Ride Sparkle</span><span>Dream Ride Sparkle</span><span>Dream Ride Sparkle</span></div>
-    <div class="row solid"><span>Ride Pretty Stay Bolder</span><span>Ride Pretty Stay Bolder</span><span>Ride Pretty Stay Bolder</span><span>Ride Pretty Stay Bolder</span></div>
+    <div class="row ghost"><span>Always On Call</span><span>Always On Call</span><span>Always On Call</span><span>Always On Call</span></div>
+    <div class="row solid"><span>Your Personal Assistant</span><span>Your Personal Assistant</span><span>Your Personal Assistant</span><span>Your Personal Assistant</span></div>
   </div>
   <div class="figure" id="figure">
-    <img id="front" alt="Young woman in a white ribbed top" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261103_152350_4fd91a2b-94c2-4b86-834f-3b7f9a716d5b.png">
+    <img id="front" alt="Elisa, personal assistant" src="/elisa-cutout.png">
     <canvas id="reveal" aria-hidden="true"></canvas>
   </div>
-  <p class="hint"><i></i><span id="hintText">Move your cursor to suit up</span></p>
-  <span class="tag">Pink Rider · SS27</span>
+  <p class="hint"><i></i><span id="hintText">Move your cursor to meet Elisa</span></p>
+  <span class="tag">Elisa · Personal Assistant</span>
 </section>
 <div class="cursor" id="cursor"></div>
 
 <script>
 (() => {
-  const BACK_URL = "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261103_152354_98c21034-6558-4210-a810-8232cf9d2557.png";
+  const BACK_URL = "/elisa-cutout.png";
   const LIFE = 1100;
 
   const hero = document.getElementById("hero");
@@ -139,6 +139,47 @@ body{
   const mctx = mask.getContext("2d");
   const buf = document.createElement("canvas");
   const bctx = buf.getContext("2d");
+  const frontCover = document.createElement("canvas");
+  const fctx = frontCover.getContext("2d");
+  // MOUTH_Y: mouth line as a fraction of figure height (0 top, 1 bottom).
+  const MOUTH_Y = 0.47;
+  const tinted = document.createElement("canvas");
+  const tctx = tinted.getContext("2d");
+
+  function buildFrontCover() {
+    if (!frontReady) return;
+    frontCover.width = canvas.width;
+    frontCover.height = canvas.height;
+    fctx.setTransform(1, 0, 0, 1, 0, 0);
+    fctx.clearRect(0, 0, frontCover.width, frontCover.height);
+    drawCover(fctx, front);
+  }
+
+  // Lower face moves down by dy px; area above the mouth line stretches to meet it.
+  function drawWarped(c, src, dy) {
+    const w = c.canvas.width, h = c.canvas.height;
+    const y0 = Math.round(h * MOUTH_Y);
+    c.drawImage(src, 0, 0, w, y0, 0, 0, w, y0 + dy);
+    c.drawImage(src, 0, y0, w, h - y0, 0, y0 + dy, w, h - y0);
+  }
+
+  // Pre-render the back image in blue once. Uses compositing (no ctx.filter,
+  // which Safari lacks), so it works in every browser without CORS issues.
+  function buildTinted() {
+    if (!backReady) return;
+    tinted.width = buf.width;
+    tinted.height = buf.height;
+    tctx.setTransform(1, 0, 0, 1, 0, 0);
+    tctx.globalCompositeOperation = "source-over";
+    tctx.clearRect(0, 0, tinted.width, tinted.height);
+    drawCover(tctx, back);
+    tctx.globalCompositeOperation = "color";
+    tctx.fillStyle = "#2f7bff";
+    tctx.fillRect(0, 0, tinted.width, tinted.height);
+    tctx.globalCompositeOperation = "destination-in";
+    drawCover(tctx, back);
+    tctx.globalCompositeOperation = "source-over";
+  }
 
   const back = new Image();
   let backReady = false;
@@ -154,7 +195,7 @@ body{
   const touchMQ = matchMedia("(hover: none), (pointer: coarse)");
   function syncTouch() {
     coarse = touchMQ.matches;
-    hintText.textContent = coarse ? "Drag to suit up" : "Move your cursor to suit up";
+    hintText.textContent = coarse ? "Drag to meet Elisa" : "Move your cursor to meet Elisa";
   }
   syncTouch();
   touchMQ.addEventListener("change", syncTouch);
@@ -167,6 +208,8 @@ body{
     const w = Math.max(1, Math.round(W * dpr));
     const h = Math.max(1, Math.round(H * dpr));
     for (const c of [canvas, mask, buf]) { c.width = w; c.height = h; }
+    buildFrontCover();
+    buildTinted();
   }
 
   function drawCover(c, img) {
@@ -239,12 +282,13 @@ body{
   // Images
   function markFront() {
     frontReady = true;
+    buildFrontCover();
     canvas.classList.add("ready");
   }
   if (front.complete && front.naturalWidth) markFront();
   else front.addEventListener("load", markFront);
 
-  back.onload = () => { backReady = true; };
+  back.onload = () => { backReady = true; buildTinted(); };
   back.src = BACK_URL;
 
   window.addEventListener("load", resize);
@@ -255,6 +299,8 @@ body{
   function frame(now) {
     if (coarse) autoWander(now);
     stamps = stamps.filter(s => now - s.t < LIFE);
+    const j = window.__elisaJaw || { level: 0, open: 0 };
+    const dyPx = (j.open * 0.6 + j.level * 0.4) * canvas.height * 0.035;
 
     // Build mask: white lobes on transparent background
     mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -274,7 +320,7 @@ body{
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = "source-over";
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (frontReady) drawCover(ctx, front);
+    if (frontReady) drawWarped(ctx, frontCover, dyPx);
 
     // Reveal back layer inside the trail
     if (stamps.length) {
@@ -288,7 +334,7 @@ body{
         bctx.clearRect(0, 0, buf.width, buf.height);
         bctx.drawImage(mask, 0, 0);
         bctx.globalCompositeOperation = "source-in";
-        drawCover(bctx, back);
+        drawWarped(bctx, tinted, dyPx);
         bctx.globalCompositeOperation = "source-over";
         ctx.drawImage(buf, 0, 0);
       }
@@ -297,6 +343,40 @@ body{
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+})();
+</script>
+<script>
+/* Voice sync: receives the same postMessage events the old portrait used.
+   The portrait jaw moves with speech and the figure swells and lifts
+   of the figure instead. Fast attack, slower release, like the old mouth. */
+(() => {
+  const figure = document.getElementById("figure");
+  let target = 0, current = 0, open = 0, openCur = 0;
+
+  window.addEventListener("message", (event) => {
+    if (event.origin !== window.location.origin) return;
+    const d = event.data;
+    if (!d || typeof d !== "object") return;
+    if (d.type === "elisa-level") {
+      target = Math.max(0, Math.min(1, Number(d.level) || 0));
+    } else if (d.type === "elisa-articulation" && d.value) {
+      open = Math.max(0, Math.min(1, Number(d.value.open) || 0));
+    }
+  });
+
+  function tick() {
+    const k1 = target > current ? 0.45 : 0.08;
+    current += (target - current) * k1;
+    const k2 = open > openCur ? 0.45 : 0.08;
+    openCur += (open - openCur) * k2;
+    const scale = 1 + current * 0.03 + openCur * 0.012;
+    const lift = -(current * 14);
+    figure.style.transform = `translateX(-50%) translateY(${lift.toFixed(2)}px) scale(${scale.toFixed(4)})`;
+    figure.style.transformOrigin = "50% 100%";
+    window.__elisaJaw = { level: current, open: openCur };
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
 })();
 </script>
 </body>

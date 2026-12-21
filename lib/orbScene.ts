@@ -724,9 +724,9 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
     mergeTime = Math.max(0, mergeTime - dt);
     const blastPulse = blastTime > 0 ? Math.sin((1 - blastTime / 1.35) * Math.PI) : 0;
     const mergePulse = mergeTime > 0 ? Math.sin((1 - mergeTime / 1.1) * Math.PI) : 0;
-    outerShell.scale.setScalar(1 + blastPulse * 0.30 - mergePulse * 0.12);
+    outerShell.scale.setScalar(1 + blastPulse * 0.30 - mergePulse * 0.12 + voiceLevel * 0.08);
     panelGroup.scale.setScalar(1 + blastPulse * 0.20 - mergePulse * 0.08);
-    innerCore.scale.setScalar(1 + surgeSafe(t) + blastPulse * 0.75 + mergePulse * 0.32);
+    innerCore.scale.setScalar(1 + surgeSafe(t) + blastPulse * 0.75 + mergePulse * 0.32 + voiceLevel * 0.25);
 
     // Outer shell rotation
     outerShell.rotation.y += 0.0015;
