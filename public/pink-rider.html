@@ -163,6 +163,27 @@ body{
     c.drawImage(src, 0, y0, w, h - y0, 0, y0 + dy, w, h - y0);
   }
 
+  // Eye centres as fractions of the figure (left eye of the viewer first).
+  const EYES = [{ x: 0.487, y: 0.323 }, { x: 0.667, y: 0.308 }];
+
+  // Shifts only the eye region of a layer by (tx, ty) px, clipped to an
+  // ellipse around each eye so the rest of the face stays still.
+  function drawEyes(c, src, tx, ty) {
+    const w = c.canvas.width, h = c.canvas.height;
+    const rx = w * 0.05, ry = h * 0.035;
+    for (const e of EYES) {
+      const cx = e.x * w, cy = e.y * h;
+      const sx = cx - rx * 1.3, sy = cy - ry * 1.3;
+      const sw = rx * 2.6, sh = ry * 2.6;
+      c.save();
+      c.beginPath();
+      c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      c.clip();
+      c.drawImage(src, sx, sy, sw, sh, sx + tx, sy + ty, sw, sh);
+      c.restore();
+    }
+  }
+
   // Pre-render the back image in blue once. Uses compositing (no ctx.filter,
   // which Safari lacks), so it works in every browser without CORS issues.
   function buildTinted() {
@@ -190,6 +211,8 @@ body{
   let last = null;
   let lastMove = 0;
   let autoT = 0;
+  let ptr = null;          // last pointer position in viewport coordinates
+  let eyeX = 0, eyeY = 0;  // smoothed eye offset in canvas pixels
 
   // Live touch detection
   const touchMQ = matchMedia("(hover: none), (pointer: coarse)");
@@ -236,6 +259,7 @@ body{
   }
 
   function pointerTo(clientX, clientY, now) {
+    ptr = { x: clientX, y: clientY };
     const rect = figure.getBoundingClientRect();
     const x = clientX - rect.left;
     const y = clientY - rect.top;
@@ -259,6 +283,8 @@ body{
     autoT += 0.016;
     const x = W * (0.5 + Math.sin(autoT * 1.3) * 0.28);
     const y = H * (0.32 + Math.sin(autoT * 0.9 + 1) * 0.22);
+    const fr = figure.getBoundingClientRect();
+    ptr = { x: fr.left + x, y: fr.top + y };
     if (!last || Math.hypot(x - last.x, y - last.y) > W * 0.02) {
       addStamp(x, y, now);
       last = { x, y };
@@ -302,6 +328,16 @@ body{
     const j = window.__elisaJaw || { level: 0, open: 0 };
     const dyPx = (j.open * 0.6 + j.level * 0.4) * canvas.height * 0.035;
 
+    // Gaze: eyes move toward the cursor (or the idle wander point on touch)
+    const fr = figure.getBoundingClientRect();
+    let gx = 0, gy = 0;
+    if (ptr) {
+      gx = Math.max(-1, Math.min(1, (ptr.x - fr.left - W / 2) / (W / 2)));
+      gy = Math.max(-1, Math.min(1, (ptr.y - fr.top - H * 0.35) / (H * 0.5)));
+    }
+    eyeX += (gx * W * 0.012 * dpr - eyeX) * 0.12;
+    eyeY += (gy * H * 0.008 * dpr - eyeY) * 0.12;
+
     // Build mask: white lobes on transparent background
     mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     mctx.clearRect(0, 0, W, H);
@@ -321,6 +357,7 @@ body{
     ctx.globalCompositeOperation = "source-over";
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (frontReady) drawWarped(ctx, frontCover, dyPx);
+    if (frontReady) drawEyes(ctx, frontCover, eyeX, eyeY);
 
     // Reveal back layer inside the trail
     if (stamps.length) {
@@ -335,6 +372,7 @@ body{
         bctx.drawImage(mask, 0, 0);
         bctx.globalCompositeOperation = "source-in";
         drawWarped(bctx, tinted, dyPx);
+        drawEyes(bctx, tinted, eyeX, eyeY);
         bctx.globalCompositeOperation = "source-over";
         ctx.drawImage(buf, 0, 0);
       }
