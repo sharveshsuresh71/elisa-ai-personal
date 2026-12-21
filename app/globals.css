@@ -425,3 +425,10 @@ body {
 
 /* --- Clean portrait screen: hide extra text overlays --- */
 .hud-title.with-portrait, .hud-hint.with-portrait, .orb-clock-status, .command-status { display: none !important; }
+
+/* Portrait view: the portrait page has its own brand and nav, so hide the
+   orb HUD title and clock to stop them overlapping that nav. */
+.hud-title.with-portrait,
+.orb-clock.with-portrait {
+  display: none !important;
+}
